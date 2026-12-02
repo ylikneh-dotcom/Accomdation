@@ -6,6 +6,8 @@ export type UserRole =
   | 'PROPERTY_MANAGER' 
   | 'MAINTENANCE_STAFF';
 
+export type StudentCategory = 'SENIOR' | 'FRESHMAN' | 'REMEDIAL';
+
 export interface User {
   id: string;
   name: string;
@@ -14,6 +16,11 @@ export interface User {
   password?: string;
   role: UserRole;
   studentId?: string;
+  entranceId?: string;
+  studentCategory?: StudentCategory;
+  idCardGenerated?: boolean;
+  idCardGeneratedAt?: string;
+  idCardSerial?: string;
   collegeId?: string;
   departmentId?: string;
   departmentName?: string;
@@ -30,6 +37,8 @@ export interface User {
 export interface OfficialStudentRecord {
   id: string;
   studentId: string;
+  entranceId?: string;
+  studentCategory?: StudentCategory;
   fullName: string;
   amharicName?: string;
   collegeName: string;
@@ -209,6 +218,8 @@ export interface MaintenanceComplaint {
   repairProofUrl?: string;
   createdAt: string;
   completedAt?: string;
+  adminVerificationStatus?: 'PENDING_AUDIT' | 'VERIFIED_OK' | 'DISCREPANCY_FLAGGED';
+  adminAuditNotes?: string;
 }
 
 export interface SystemAuditLog {

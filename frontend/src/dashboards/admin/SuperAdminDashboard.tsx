@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
-import { OfficialStudentRecord, College, Department, User, UserRole } from '../../types';
+import { OfficialStudentRecord, College, Department, User, UserRole, StudentCategory } from '../../types';
 import { DashboardLayout } from '../../components/layout/DashboardLayout';
 import {
   Users,
@@ -37,7 +37,12 @@ import {
   Bed,
   Landmark,
   ArrowRight,
-  PieChart as PieChartIcon
+  PieChart as PieChartIcon,
+  Camera,
+  Eye,
+  CheckCircle2,
+  Image as ImageIcon,
+  FileCheck
 } from 'lucide-react';
 import {
   BarChart,
@@ -76,6 +81,9 @@ export const SuperAdminDashboard: React.FC = () => {
     addDepartment,
     updateDepartment,
     deleteDepartment,
+    addDormitory,
+    deleteDormitory,
+    adminAuditComplaint,
     addStaffUser,
     updateStaffUser
   } = useAuth();
@@ -83,7 +91,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const { theme } = useTheme();
 
   // Active sub-tab (defaults to 'dashboard' matching the reference mockup)
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'analytics' | 'roster' | 'dormitories' | 'academics' | 'staff' | 'audit' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'analytics' | 'roster' | 'dormitories' | 'academics' | 'staff' | 'maintenance_audit' | 'audit' | 'settings'>('dashboard');
   const [showListsMenu, setShowListsMenu] = useState(false);
   const [distributionSemester, setDistributionSemester] = useState('This Semester');
 
@@ -94,12 +102,14 @@ export const SuperAdminDashboard: React.FC = () => {
 
   // Manual Add Student Modal State
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
+  const [newStudentCategory, setNewStudentCategory] = useState<StudentCategory>('SENIOR');
   const [newStudentId, setNewStudentId] = useState('');
+  const [newStudentEntranceId, setNewStudentEntranceId] = useState('');
   const [newStudentNameEn, setNewStudentNameEn] = useState('');
   const [newStudentNameAm, setNewStudentNameAm] = useState('');
   const [newStudentCollege, setNewStudentCollege] = useState('');
   const [newStudentDept, setNewStudentDept] = useState('');
-  const [newStudentBatch, setNewStudentBatch] = useState('Batch 2024');
+  const [newStudentBatch, setNewStudentBatch] = useState('Batch 2026');
   const [newStudentSemester, setNewStudentSemester] = useState('Semester 1');
   const [newStudentGender, setNewStudentGender] = useState<'MALE' | 'FEMALE'>('MALE');
   const [manualAddError, setManualAddError] = useState('');
@@ -132,16 +142,38 @@ export const SuperAdminDashboard: React.FC = () => {
   // Edit Department Modal
   const [editingDept, setEditingDept] = useState<Department | null>(null);
 
-  // Staff Management State
+  // Staff Management State (Mandatory Photo & Phone)
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
   const [staffName, setStaffName] = useState('');
   const [staffNameAm, setStaffNameAm] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPhone, setStaffPhone] = useState('');
+  const [staffPhoto, setStaffPhoto] = useState('');
+  const [staffPhotoError, setStaffPhotoError] = useState('');
+  const staffPhotoInputRef = React.useRef<HTMLInputElement>(null);
   const [staffRole, setStaffRole] = useState<UserRole>('DORMITORY_MANAGER');
   const [staffAssignedDorm, setStaffAssignedDorm] = useState('');
   const [staffAssignedArea, setStaffAssignedArea] = useState('');
   const [staffSuccessMsg, setStaffSuccessMsg] = useState('');
+
+  // Dormitory Management State (Add & Delete Block)
+  const [showAddDormModal, setShowAddDormModal] = useState(false);
+  const [newDormNameEn, setNewDormNameEn] = useState('');
+  const [newDormNameAm, setNewDormNameAm] = useState('');
+  const [newDormBlockNum, setNewDormBlockNum] = useState('');
+  const [newDormGender, setNewDormGender] = useState<'MALE' | 'FEMALE'>('MALE');
+  const [newDormFloors, setNewDormFloors] = useState(4);
+  const [newDormRooms, setNewDormRooms] = useState(64);
+  const [newDormBeds, setNewDormBeds] = useState(256);
+  const [newDormProctor, setNewDormProctor] = useState('');
+  const [newDormImage, setNewDormImage] = useState('/assets/images/dormitory_blocks.jpg');
+
+  // Maintenance Bilateral Oversight Desk State
+  const [auditFilter, setAuditFilter] = useState<'ALL' | 'PENDING' | 'VERIFIED' | 'DISCREPANCY'>('ALL');
+  const [previewDefectPhoto, setPreviewDefectPhoto] = useState<string | null>(null);
+  const [discrepancyTicketId, setDiscrepancyTicketId] = useState<string | null>(null);
+  const [discrepancyNote, setDiscrepancyNote] = useState('');
+  const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
 
   // Edit Staff Modal State
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
@@ -222,10 +254,59 @@ export const SuperAdminDashboard: React.FC = () => {
     { name: language === 'am' ? 'ክፍት' : 'Available', value: availableBeds, color: '#10b981' }
   ];
 
-  // Handle Manual Student Add
+  // Handle Manual Student Add (Supports SENIOR, FRESHMAN & REMEDIAL)
   const handleAddStudentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setManualAddError('');
+
+    if (newStudentCategory === 'FRESHMAN' || newStudentCategory === 'REMEDIAL') {
+      const cleanEntrance = newStudentEntranceId.trim().toUpperCase();
+      if (!cleanEntrance || !newStudentNameEn.trim()) {
+        setManualAddError(
+          language === 'am'
+            ? 'ለአዲስ (Freshman) ወይም ለሪሜዲያል ተማሪዎች የመግቢያ መታወቂያ (Entrance ID) እና ሙሉ ስም ያስፈልጋል::'
+            : 'Entrance ID and Official Full Name are required for Freshman & Remedial intake.'
+        );
+        return;
+      }
+
+      if (officialStudents.some(s => s.entranceId?.toUpperCase() === cleanEntrance)) {
+        setManualAddError(
+          language === 'am'
+            ? `የመግቢያ መታወቂያ ${cleanEntrance} ቀደም ሲል በመዝገቡ ውስጥ ይገኛል::`
+            : `Duplicate Error: Entrance ID ${cleanEntrance} already exists in the official roster.`
+        );
+        return;
+      }
+
+      const regYearBatch = `Batch ${new Date().getFullYear()}`;
+      addOfficialStudentSingle({
+        studentId: 'PENDING-ID',
+        entranceId: cleanEntrance,
+        studentCategory: newStudentCategory,
+        fullName: newStudentNameEn.trim(),
+        amharicName: newStudentNameAm.trim() || newStudentNameEn.trim(),
+        collegeName: newStudentCategory === 'REMEDIAL' ? 'Remedial Studies Directorate' : 'Freshman Studies Directorate',
+        departmentName: newStudentCategory === 'REMEDIAL' ? 'Remedial Program' : 'Freshman Program',
+        batch: regYearBatch,
+        semester: 'Semester 1',
+        gender: newStudentGender,
+        status: 'VERIFIED',
+        notes: `${newStudentCategory} intake entered by Admin • Batch & WCU/batch/**** auto-generated on registration date`
+      });
+
+      setShowAddStudentModal(false);
+      setNewStudentId('');
+      setNewStudentEntranceId('');
+      setNewStudentNameEn('');
+      setNewStudentNameAm('');
+      showToast(
+        language === 'am'
+          ? `${newStudentCategory === 'FRESHMAN' ? 'ፍሬሽማን' : 'ሪሜዲያል'} ተማሪ (${cleanEntrance}) ተመዝግቧል!`
+          : `${newStudentCategory} student (${cleanEntrance}) added to official roster!`
+      );
+      return;
+    }
 
     if (!newStudentId || !newStudentNameEn || !newStudentCollege || !newStudentDept) {
       setManualAddError(language === 'am' ? 'እባክዎ ሁሉንም አስፈላጊ መስኮች ይሙሉ::' : 'All required fields must be filled.');
@@ -243,6 +324,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
     addOfficialStudentSingle({
       studentId: newStudentId.trim().toUpperCase(),
+      studentCategory: 'SENIOR',
       fullName: newStudentNameEn.trim(),
       amharicName: newStudentNameAm.trim() || newStudentNameEn.trim(),
       collegeName: newStudentCollege,
@@ -256,6 +338,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
     setShowAddStudentModal(false);
     setNewStudentId('');
+    setNewStudentEntranceId('');
     setNewStudentNameEn('');
     setNewStudentNameAm('');
     showToast(language === 'am' ? 'ተማሪው በተሳካ ሁኔታ ተመዝግቧል!' : 'Student added successfully to official roster!');
@@ -298,12 +381,12 @@ export const SuperAdminDashboard: React.FC = () => {
         if (parts.length >= 4) {
           parsedRecords.push({
             id: `rec-imp-${Date.now()}-${index}`,
-            studentId: parts[0] || `WU/2024/${100 + index}`,
+            studentId: parts[0] || `WCU/2026/${String(100 + index).padStart(4, '0')}`,
             fullName: parts[1] || 'Student Name',
             amharicName: parts[2] || parts[1] || 'ተማሪ',
             collegeName: parts[3] || 'College of Engineering and Technology',
             departmentName: parts[4] || 'Software Engineering',
-            batch: parts[5] || 'Batch 2024',
+            batch: parts[5] || 'Batch 2026',
             semester: parts[6] || 'Semester 1',
             gender: (parts[7]?.toUpperCase() === 'FEMALE' ? 'FEMALE' : 'MALE'),
             status: 'VERIFIED',
@@ -446,31 +529,70 @@ export const SuperAdminDashboard: React.FC = () => {
     }
   };
 
-  // Add Staff User
+  // Add Staff User (Mandatory Photo & Phone)
   const handleAddStaffSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setStaffPhotoError('');
+    if (!staffPhoto) {
+      setStaffPhotoError(language === 'am' ? 'የሰራተኛው የፕሮፋይል ፎቶ መጫን ግዴታ ነው!' : 'Staff profile photo is strictly mandatory!');
+      return;
+    }
+    if (!staffPhone || !staffPhone.trim()) {
+      setStaffPhotoError(language === 'am' ? 'እባክዎ ትክክለኛ የስልክ ቁጥር ያስገቡ' : 'Staff phone number is strictly mandatory!');
+      return;
+    }
     if (!staffName || !staffEmail) return;
 
     addStaffUser({
       name: staffName.trim(),
       amharicName: staffNameAm.trim() || staffName.trim(),
       email: staffEmail.trim(),
-      phone: staffPhone || '+251 911 000000',
+      phone: staffPhone.trim(),
       role: staffRole,
       assignedDormName: staffRole === 'DORMITORY_MANAGER' ? (staffAssignedDorm || 'Block 45 - Tewodros Hall (Men)') : undefined,
       assignedArea: staffAssignedArea || (staffRole === 'MAINTENANCE_STAFF' ? 'Electrical & Plumbing Section' : 'Central Office'),
-      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150'
+      avatar: staffPhoto
     });
 
-    setStaffSuccessMsg(language === 'am' ? `ሰራተኛ ${staffName} ተመዝግቧል!` : `Staff member ${staffName} assigned to role!`);
+    setStaffSuccessMsg(language === 'am' ? `ሰራተኛ ${staffName} በሙሉ መረጃ ተመዝግቧል!` : `Staff member ${staffName} registered with photo and contact!`);
     setTimeout(() => {
       setShowAddStaffModal(false);
       setStaffName('');
       setStaffNameAm('');
       setStaffEmail('');
       setStaffPhone('');
+      setStaffPhoto('');
+      setStaffPhotoError('');
       setStaffSuccessMsg('');
     }, 1200);
+  };
+
+  // Add Dormitory Block Submit
+  const handleAddDormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDormNameEn.trim() || !newDormBlockNum.trim()) return;
+
+    addDormitory({
+      name: newDormNameEn.trim(),
+      amharicName: newDormNameAm.trim() || newDormNameEn.trim(),
+      blockNumber: newDormBlockNum.trim(),
+      genderType: newDormGender,
+      totalFloors: Number(newDormFloors) || 4,
+      totalRooms: Number(newDormRooms) || 64,
+      totalBeds: Number(newDormBeds) || 256,
+      occupiedBeds: 0,
+      managerId: 'manager-new',
+      managerName: newDormProctor.trim() || (language === 'am' ? 'ኃላፊ ፕሮክተር' : 'Assigned Proctor'),
+      image: newDormImage || '/assets/images/dormitory_blocks.jpg',
+      isActive: true
+    });
+
+    showToast(language === 'am' ? `ዶርም ብሎክ ${newDormNameEn} ተመዝግቧል!` : `Dormitory Block ${newDormNameEn} registered successfully!`);
+    setShowAddDormModal(false);
+    setNewDormNameEn('');
+    setNewDormNameAm('');
+    setNewDormBlockNum('');
+    setNewDormProctor('');
   };
 
   // Edit Staff Member Submit
@@ -544,6 +666,15 @@ export const SuperAdminDashboard: React.FC = () => {
       badgeColor: 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
     },
     {
+      id: 'maintenance_audit',
+      label: 'Maintenance Oversight',
+      amharicLabel: 'የጥገና ኦዲትና ቁጥጥር',
+      icon: Wrench,
+      badge: `${complaints.length}`,
+      badgeColor: 'bg-orange-500/20 text-orange-400 border border-orange-500/40',
+      hasChevron: true
+    },
+    {
       id: 'academics',
       label: 'Colleges & Departments',
       amharicLabel: 'ኮሌጆችና ክፍሎች',
@@ -572,7 +703,7 @@ export const SuperAdminDashboard: React.FC = () => {
       activeTab={activeTab}
       onTabChange={(tab) => setActiveTab(tab as any)}
       taskLists={adminTaskLists}
-      bannerImage="/assets/images/dormitory_blocks.jpg"
+      bannerImage="/assets/images/campus_administration.jpg"
     >
       <div className="space-y-6">
 
@@ -590,10 +721,11 @@ export const SuperAdminDashboard: React.FC = () => {
         {activeTab === 'dashboard' && (
           <div className="space-y-5 animate-in fade-in">
             {/* 1. Super Admin Command Console Header Bar */}
-            <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-blue-500/30 p-5 sm:p-6 bg-white dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-slate-900/90 dark:to-[#0A1633] shadow-sm dark:shadow-xl text-slate-900 dark:text-white transition-colors">
+            <div className="relative rounded-3xl overflow-hidden border-2 border-sky-300/90 dark:border-sky-500/40 p-5 sm:p-6 bg-gradient-to-r from-sky-50 via-white to-sky-100/80 dark:from-[#071129] dark:via-[#0D1E42] dark:to-[#071636] shadow-md dark:shadow-xl text-slate-900 dark:text-white transition-colors">
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center space-x-3.5">
-                  <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/40 text-amber-600 dark:text-amber-400 shadow-sm dark:shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+                  <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/25">
                     <ShieldCheck className="w-8 h-8" />
                   </div>
                   <div>
@@ -601,8 +733,8 @@ export const SuperAdminDashboard: React.FC = () => {
                       <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                         {language === 'am' ? 'የዋና አስተዳዳሪ ኮማንድ ኮንሶል' : 'Super Admin Command Console'}
                       </h2>
-                      <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40">
-                        👑 {language === 'am' ? 'ሙሉ ስልጣን' : 'FULL PRIVILEGES'}
+                      <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40">
+                        {language === 'am' ? 'ሙሉ ስልጣን' : 'FULL PRIVILEGES'}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
@@ -613,11 +745,11 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* 3 Action Buttons on Right (matching mockup) */}
+                {/* 3 Action Buttons on Right (Light Blue Theme) */}
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     onClick={() => setShowUploadModal(true)}
-                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white text-xs font-bold shadow-md shadow-blue-500/20 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-xs font-bold shadow-md shadow-sky-500/25 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
                   >
                     <Upload className="w-4 h-4" />
                     <span>{language === 'am' ? 'የተማሪዎች ዝርዝር ጫን (Excel/CSV)' : 'Upload Student Roster (Excel/CSV)'}</span>
@@ -625,7 +757,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
                   <button
                     onClick={() => setShowAddStudentModal(true)}
-                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-xs font-bold shadow-md shadow-emerald-500/20 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-500 hover:to-cyan-400 text-white text-xs font-bold shadow-md shadow-sky-500/25 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>{language === 'am' ? 'አዲስ ተማሪ በእጅ መዝግብ' : 'Add Student Manually'}</span>
@@ -633,90 +765,94 @@ export const SuperAdminDashboard: React.FC = () => {
 
                   <button
                     onClick={() => setShowAddStaffModal(true)}
-                    className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                    className="px-3.5 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/70 dark:hover:bg-sky-800 text-sky-900 dark:text-sky-100 border border-sky-300 dark:border-sky-500/40 text-xs font-bold shadow-sm flex items-center space-x-2 transition-all hover:scale-105 active:scale-95 cursor-pointer"
                   >
-                    <UserPlus className="w-4 h-4" />
+                    <UserPlus className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                     <span>{language === 'am' ? 'አዲስ ሰራተኛ መድብ' : 'Add Staff User'}</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* 3. 4 Key KPI Metric Cards (Matching mockup) */}
+            {/* 3. 4 Key KPI Metric Cards (Pure Light Blue Theme) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Card 1: Total Official Students */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-[#0F3577] dark:to-[#0A2252] border border-slate-200 dark:border-blue-500/30 relative overflow-hidden shadow-sm dark:shadow-lg transition-colors">
-                <Users className="absolute -right-3 -bottom-3 w-24 h-24 text-slate-900/5 dark:text-white/5 pointer-events-none" />
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-sky-100/70 dark:from-[#0F3577] dark:to-[#0A2252] border-2 border-sky-200/90 dark:border-sky-500/40 relative overflow-hidden shadow-sm hover:shadow-md transition-all group">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
+                <Users className="absolute -right-3 -bottom-3 w-24 h-24 text-sky-900/5 dark:text-white/5 pointer-events-none group-hover:scale-110 transition-transform" />
                 <div className="flex items-center space-x-3 mb-2">
-                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-white/10 text-blue-600 dark:text-cyan-300">
+                  <div className="p-2.5 rounded-xl bg-sky-100 dark:bg-white/10 text-sky-600 dark:text-sky-300 shadow-sm">
                     <Users className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     {language === 'am' ? 'ጠቅላላ ይፋዊ ተማሪዎች' : 'Total Official Students'}
                   </span>
                 </div>
-                <div className="text-3xl font-black text-slate-900 dark:text-white">{totalOfficial}</div>
-                <div className="mt-2 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 text-[10px] font-bold font-mono">
+                <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{totalOfficial}</div>
+                <div className="mt-2.5 inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 text-[10px] font-bold font-mono">
                   <span>↑ {registeredCount} {language === 'am' ? 'የተመዘገቡና ንቁ' : 'Registered & Active'}</span>
                 </div>
               </div>
 
               {/* Card 2: Flagged Discrepancies */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-[#12423A] dark:to-[#0B2C27] border border-slate-200 dark:border-emerald-500/30 relative overflow-hidden shadow-sm dark:shadow-lg transition-colors">
-                <AlertTriangle className="absolute -right-3 -bottom-3 w-24 h-24 text-slate-900/5 dark:text-white/5 pointer-events-none" />
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-cyan-50/70 dark:from-[#0D2E6B] dark:to-[#081D46] border-2 border-sky-200/90 dark:border-sky-500/40 relative overflow-hidden shadow-sm hover:shadow-md transition-all group">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500" />
+                <AlertTriangle className="absolute -right-3 -bottom-3 w-24 h-24 text-sky-900/5 dark:text-white/5 pointer-events-none group-hover:scale-110 transition-transform" />
                 <div className="flex items-center space-x-3 mb-2">
-                  <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                  <div className="p-2.5 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 shadow-sm">
                     <AlertTriangle className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     {language === 'am' ? 'የተጠቆሙ ግድፈቶች' : 'Flagged Discrepancies'}
                   </span>
                 </div>
-                <div className="text-3xl font-black text-slate-900 dark:text-white">{flaggedCount}</div>
-                <div className="mt-2 text-[10px] text-amber-700 dark:text-amber-300 font-semibold flex items-center space-x-1">
+                <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{flaggedCount}</div>
+                <div className="mt-2.5 inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 text-[10px] font-bold">
                   <span>{language === 'am' ? 'የአስተዳዳሪ ማረጋገጫ ይሻል' : 'Requires admin review'}</span>
                 </div>
               </div>
 
               {/* Card 3: Campus Bed Occupancy */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-[#10245E] dark:to-[#08153A] border border-slate-200 dark:border-blue-500/30 relative overflow-hidden shadow-sm dark:shadow-lg transition-colors">
-                <Bed className="absolute -right-3 -bottom-3 w-24 h-24 text-slate-900/5 dark:text-white/5 pointer-events-none" />
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-50/90 via-white to-sky-100/60 dark:from-[#10245E] dark:to-[#08153A] border-2 border-sky-200/90 dark:border-sky-500/40 relative overflow-hidden shadow-sm hover:shadow-md transition-all group">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-cyan-400 to-blue-500" />
+                <Bed className="absolute -right-3 -bottom-3 w-24 h-24 text-sky-900/5 dark:text-white/5 pointer-events-none group-hover:scale-110 transition-transform" />
                 <div className="flex items-center space-x-3 mb-2">
-                  <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-cyan-300">
+                  <div className="p-2.5 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 shadow-sm">
                     <Bed className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     {language === 'am' ? 'የዶርም አልጋዎች የመያዝ ምጣኔ' : 'Campus Bed Occupancy'}
                   </span>
                 </div>
-                <div className="text-3xl font-black text-slate-900 dark:text-white">
+                <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                   {totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 75}%
                 </div>
                 {/* Progress Bar */}
-                <div className="mt-2.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                <div className="mt-2.5 w-full bg-sky-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-cyan-500 dark:bg-cyan-400 h-full rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(0,240,255,0.6)]"
+                    className="bg-gradient-to-r from-sky-400 to-blue-600 h-full rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(56,189,248,0.6)]"
                     style={{ width: `${totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 75}%` }}
                   />
                 </div>
-                <div className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400 font-mono text-right">
-                  {occupiedBeds || 378} / {totalBeds || 492} {language === 'am' ? 'አልጋዎች' : 'beds'}
+                <div className="mt-1.5 text-[10px] text-slate-600 dark:text-slate-300 font-mono font-bold text-right">
+                  {occupiedBeds || 378} / {totalBeds || 492} {language === 'am' ? 'አልጋዎች ተይዘዋል' : 'beds filled'}
                 </div>
               </div>
 
               {/* Card 4: Registered Properties */}
-              <div className="p-4 rounded-2xl bg-white dark:bg-gradient-to-br dark:from-[#0E3A4B] dark:to-[#092530] border border-slate-200 dark:border-teal-500/30 relative overflow-hidden shadow-sm dark:shadow-lg transition-colors">
-                <Database className="absolute -right-3 -bottom-3 w-24 h-24 text-slate-900/5 dark:text-white/5 pointer-events-none" />
+              <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/70 dark:from-[#0C2B63] dark:to-[#081A3E] border-2 border-sky-200/90 dark:border-sky-500/40 relative overflow-hidden shadow-sm hover:shadow-md transition-all group">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-cyan-400" />
+                <Database className="absolute -right-3 -bottom-3 w-24 h-24 text-sky-900/5 dark:text-white/5 pointer-events-none group-hover:scale-110 transition-transform" />
                 <div className="flex items-center space-x-3 mb-2">
-                  <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-500/20 text-teal-600 dark:text-teal-300">
+                  <div className="p-2.5 rounded-xl bg-sky-100 dark:bg-sky-500/20 text-sky-600 dark:text-sky-300 shadow-sm">
                     <Database className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     {language === 'am' ? 'የተመዘገቡ ንብረቶች' : 'Registered Properties'}
                   </span>
                 </div>
-                <div className="text-3xl font-black text-slate-900 dark:text-white">{properties.length}</div>
-                <div className="mt-2 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 text-[10px] font-bold">
+                <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{properties.length}</div>
+                <div className="mt-2.5 inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/20 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/30 text-[10px] font-bold">
                   <span>✔ {properties.filter(p => p.condition === 'EXCELLENT' || p.condition === 'GOOD').length || 5} {language === 'am' ? 'በጥሩ ይዞታ ላይ' : 'in prime condition'}</span>
                 </div>
               </div>
@@ -725,7 +861,8 @@ export const SuperAdminDashboard: React.FC = () => {
             {/* 4. 2 Visual Analytics Cards (Matching mockup) */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Chart 1: Official Student Distribution by College */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 shadow-sm dark:shadow-xl transition-colors">
+              <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 shadow-sm dark:shadow-xl transition-colors relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center space-x-2">
                     <BarChart3 className="w-4 h-4 text-blue-600 dark:text-cyan-400" />
@@ -764,7 +901,8 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
 
               {/* Chart 2: Dormitory Bed Capacity & Availability */}
-              <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 shadow-sm dark:shadow-xl relative overflow-hidden transition-colors">
+              <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-sky-200 dark:border-sky-500/30 shadow-sm dark:shadow-xl relative overflow-hidden transition-colors">
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
                 <Building2 className="absolute -right-4 -bottom-4 w-40 h-40 text-slate-900/5 dark:text-white/5 pointer-events-none" />
                 <div className="flex items-center space-x-2 mb-4">
                   <Layers className="w-4 h-4 text-blue-500 dark:text-blue-400" />
@@ -842,7 +980,8 @@ export const SuperAdminDashboard: React.FC = () => {
         {/* ==================================================== */}
         {activeTab === 'dormitories' && (
           <div className="space-y-5 animate-in fade-in">
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 shadow-sm transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/70 via-white to-sky-50/50 dark:from-slate-900 dark:to-slate-900/90 border-2 border-blue-200/80 dark:border-blue-500/30 shadow-sm gap-3 transition-colors relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
               <div className="flex items-center space-x-3">
                 <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400">
                   <Bed className="w-6 h-6" />
@@ -856,9 +995,19 @@ export const SuperAdminDashboard: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-cyan-300 border border-blue-200 dark:border-blue-500/40 text-xs font-mono font-bold">
-                {dormitories.length} {language === 'am' ? 'ብሎኮች' : 'Residential Blocks'}
-              </span>
+              <div className="flex items-center space-x-2">
+                <span className="px-3 py-1 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-cyan-300 border border-blue-200 dark:border-blue-500/40 text-xs font-mono font-bold">
+                  {dormitories.length} {language === 'am' ? 'ብሎኮች' : 'Residential Blocks'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddDormModal(true)}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white text-xs font-bold shadow-md flex items-center space-x-1.5 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? '+ አዲስ ብሎክ ጨምር' : '+ Add Dormitory Block'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Dormitory Block Cards */}
@@ -866,7 +1015,7 @@ export const SuperAdminDashboard: React.FC = () => {
               {dormitories.map((dorm) => {
                 const percent = Math.round((dorm.occupiedBeds / (dorm.totalBeds || 1)) * 100);
                 return (
-                  <div key={dorm.id} className="rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 overflow-hidden shadow-sm dark:shadow-xl flex flex-col justify-between transition-colors">
+                  <div key={dorm.id} className="rounded-2xl bg-white dark:bg-slate-900/90 border-2 border-slate-200/90 dark:border-blue-500/40 hover:border-blue-400 dark:hover:border-cyan-400 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between group">
                     <div className="relative h-40">
                       <img
                         src={dorm.image || '/assets/images/dormitory_blocks.jpg'}
@@ -906,8 +1055,23 @@ export const SuperAdminDashboard: React.FC = () => {
                       </div>
 
                       <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between text-slate-700 dark:text-slate-300">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'am' ? 'ኃላፊ ፕሮክተር:' : 'Proctor:'}</span>
-                        <span className="font-bold text-slate-900 dark:text-white truncate max-w-[140px]">{dorm.managerName}</span>
+                        <div>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">{language === 'am' ? 'ኃላፊ ፕሮክተር:' : 'Proctor:'} </span>
+                          <span className="font-bold text-slate-900 dark:text-white truncate max-w-[130px] inline-block align-bottom">{dorm.managerName}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(language === 'am' ? `ብሎክ ${dorm.name} እንዲሰረዝ እርግጠኛ ነዎት?` : `Are you sure you want to delete ${dorm.name}?`)) {
+                              deleteDormitory(dorm.id);
+                              showToast(language === 'am' ? `${dorm.name} በተሳካ ሁኔታ ተሰርዟል` : `${dorm.name} deleted successfully`);
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 transition cursor-pointer"
+                          title={language === 'am' ? 'ብሎክ ሰርዝ' : 'Delete Block'}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -924,48 +1088,52 @@ export const SuperAdminDashboard: React.FC = () => {
         <div className="space-y-6 animate-in fade-in">
           {/* Key Metric Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-sky-100/60 dark:from-[#0F3577] dark:to-[#0A2252] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 to-blue-500" />
+              <div className="text-xs text-slate-700 dark:text-slate-200 font-bold flex items-center justify-between">
                 <span>{t('admin.totalOfficial')}</span>
-                <Users className="w-4 h-4 text-cyan-500" />
+                <Users className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-2">{totalOfficial}</div>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
+              <div className="text-3xl font-black text-slate-900 dark:text-white mt-2">{totalOfficial}</div>
+              <div className="text-[11px] text-sky-700 dark:text-sky-300 mt-1 font-bold">
                 {registeredCount} {t('admin.registeredActive')}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-cyan-50/60 dark:from-[#0D2E6B] dark:to-[#081D46] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 to-sky-500" />
+              <div className="text-xs text-slate-700 dark:text-slate-200 font-bold flex items-center justify-between">
                 <span>{t('admin.flaggedDiscrepancies')}</span>
-                <AlertTriangle className="w-4 h-4 text-amber-500" />
+                <AlertTriangle className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               </div>
-              <div className="text-2xl font-extrabold text-amber-500 mt-2">{flaggedCount}</div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-3xl font-black text-sky-700 dark:text-sky-300 mt-2">{flaggedCount}</div>
+              <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-medium">
                 {t('admin.reviewNeeded')}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-50/90 via-white to-sky-100/60 dark:from-[#10245E] dark:to-[#08153A] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 to-blue-600" />
+              <div className="text-xs text-slate-700 dark:text-slate-200 font-bold flex items-center justify-between">
                 <span>{t('admin.bedOccupancy')}</span>
-                <Building className="w-4 h-4 text-blue-500" />
+                <Building className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-2">
+              <div className="text-3xl font-black text-slate-900 dark:text-white mt-2">
                 {Math.round((occupiedBeds / (totalBeds || 1)) * 100)}%
               </div>
-              <div className="text-[11px] text-slate-500 mt-1 font-mono">
+              <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono font-bold">
                 {occupiedBeds} / {totalBeds} {language === 'am' ? 'አልጋዎች' : 'beds'}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/60 dark:from-[#0C2B63] dark:to-[#081A3E] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-400" />
+              <div className="text-xs text-slate-700 dark:text-slate-200 font-bold flex items-center justify-between">
                 <span>{t('admin.registeredProperties')}</span>
-                <Database className="w-4 h-4 text-purple-500" />
+                <Database className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-2">{properties.length}</div>
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
+              <div className="text-3xl font-black text-slate-900 dark:text-white mt-2">{properties.length}</div>
+              <div className="text-[11px] text-sky-700 dark:text-sky-300 mt-1 font-bold">
                 {properties.filter(p => p.condition === 'EXCELLENT' || p.condition === 'GOOD').length} {t('admin.primeCondition')}
               </div>
             </div>
@@ -973,7 +1141,8 @@ export const SuperAdminDashboard: React.FC = () => {
 
           {/* Visual Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border-2 border-sky-200/90 dark:border-sky-500/30 shadow-md relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                   <BookOpen className="w-4 h-4 text-cyan-500" />
@@ -995,7 +1164,8 @@ export const SuperAdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border-2 border-sky-200/90 dark:border-sky-500/30 shadow-md relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-sky-500 to-cyan-400" />
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                   <Layers className="w-4 h-4 text-blue-500" />
@@ -1035,7 +1205,7 @@ export const SuperAdminDashboard: React.FC = () => {
       {/* ==================================================== */}
       {activeTab === 'roster' && (
         <div className="space-y-4 animate-in fade-in">
-          <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50/80 via-white to-cyan-50/60 dark:from-slate-900 dark:to-slate-900/90 border-2 border-blue-200/80 dark:border-blue-500/30 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
             <div className="flex flex-1 items-center space-x-2">
               <div className="relative flex-1 max-w-sm">
                 <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -1084,9 +1254,10 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border-2 border-blue-200/80 dark:border-blue-500/30 bg-white dark:bg-slate-900/90 shadow-md relative">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 uppercase font-mono text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-gradient-to-r from-blue-50 via-sky-50/60 to-blue-50 dark:from-slate-950/90 dark:to-slate-900 text-blue-900 dark:text-cyan-300 uppercase font-mono text-[10px] tracking-wider border-b border-blue-200 dark:border-slate-800">
                 <tr>
                   <th className="py-3 px-4">{t('table.studentId')}</th>
                   <th className="py-3 px-4">{t('table.fullName')}</th>
@@ -1107,8 +1278,16 @@ export const SuperAdminDashboard: React.FC = () => {
                 ) : (
                   filteredStudents.map((stu) => (
                     <tr key={stu.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-4 font-mono font-bold text-cyan-700 dark:text-cyan-300">
-                        {stu.studentId}
+                      <td className="py-3 px-4 font-mono font-bold text-sky-700 dark:text-sky-300">
+                        <div>{stu.studentId}</div>
+                        {stu.entranceId && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                            ENT: {stu.entranceId}
+                          </div>
+                        )}
+                        <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[9px] font-bold">
+                          {stu.studentCategory || 'SENIOR'}
+                        </span>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center space-x-2.5">
@@ -1219,13 +1398,18 @@ export const SuperAdminDashboard: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-in fade-in">
 
           {/* Colleges Panel */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 space-y-4 shadow-sm dark:shadow-xl relative overflow-hidden transition-all">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 to-cyan-400" />
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                <BookOpen className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-cyan-400 border border-blue-200 dark:border-blue-800">
+                  <BookOpen className="w-4 h-4" />
+                </div>
                 <span>{t('acad.collegesTitle')}</span>
               </h3>
-              <span className="text-xs text-slate-500 font-mono font-bold">{colleges.length} {t('acad.departments')}</span>
+              <span className="text-xs px-2.5 py-1 rounded-full bg-blue-50 dark:bg-cyan-950 text-blue-700 dark:text-cyan-300 font-mono font-bold border border-blue-200 dark:border-cyan-800">
+                {colleges.length} {language === 'am' ? 'ኮሌጆች' : 'Colleges'}
+              </span>
             </div>
 
             {collegeMsg && (
@@ -1321,13 +1505,18 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
 
           {/* Departments Panel */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+          <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900/90 border-2 border-sky-200/90 dark:border-sky-500/30 space-y-4 shadow-sm dark:shadow-xl relative overflow-hidden transition-all">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 to-blue-500" />
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <div className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800">
+                  <Layers className="w-4 h-4" />
+                </div>
                 <span>{t('acad.departmentsTitle')}</span>
               </h3>
-              <span className="text-xs text-slate-500 font-mono font-bold">{departments.length} {language === 'am' ? 'ዲፓርትመንቶች' : 'Departments'}</span>
+              <span className="text-xs px-2.5 py-1 rounded-full bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 font-mono font-bold border border-sky-200 dark:border-sky-800">
+                {departments.length} {language === 'am' ? 'ዲፓርትመንቶች' : 'Departments'}
+              </span>
             </div>
 
             {deptMsg && (
@@ -1703,6 +1892,227 @@ export const SuperAdminDashboard: React.FC = () => {
       )}
 
       {/* ==================================================== */}
+      {/* TAB: MAINTENANCE OVERSIGHT & BILATERAL AUDIT DESK   */}
+      {/* ==================================================== */}
+      {activeTab === 'maintenance_audit' && (
+        <div className="space-y-6 animate-in fade-in">
+          {/* Header */}
+          <div className="p-6 rounded-3xl bg-gradient-to-r from-sky-50 via-white to-sky-100/70 dark:from-[#071129] dark:via-[#0D1E42] dark:to-[#071636] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
+            <div className="flex items-center space-x-3.5">
+              <div className="p-3 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/25">
+                <Wrench className="w-7 h-7" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                  {language === 'am' ? 'የጥገና ቁጥጥርና የሁለትዮሽ ኦዲት ዴስክ' : 'Maintenance Oversight & Bilateral Audit Desk'}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  {language === 'am'
+                    ? 'የተማሪዎች ቅሬታና ሪፖርት ከተመደቡ የጥገና ባለሙያዎች ስራ ጋር ፊት ለፊት የሚመሳከርበት ይፋዊ ኦዲት'
+                    : 'Bilateral cross-examination: Student ticket report vs Maintenance technician repair actions'}
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Metrics */}
+            <div className="flex items-center space-x-2">
+              <span className="px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40">
+                {complaints.filter(c => (c.adminVerificationStatus || 'PENDING_AUDIT') === 'PENDING_AUDIT').length} {language === 'am' ? 'ኦዲት የሚጠብቁ' : 'Pending Audit'}
+              </span>
+              <span className="px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/40">
+                {complaints.filter(c => c.adminVerificationStatus === 'VERIFIED_OK').length} {language === 'am' ? 'የተረጋገጡ' : 'Verified OK'}
+              </span>
+              <span className="px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-red-100 dark:bg-red-500/20 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-500/40">
+                {complaints.filter(c => c.adminVerificationStatus === 'DISCREPANCY_FLAGGED').length} {language === 'am' ? 'ግድፈቶች' : 'Flagged'}
+              </span>
+            </div>
+          </div>
+
+          {/* Filter Bar */}
+          <div className="flex items-center space-x-2">
+            {(['ALL', 'PENDING', 'VERIFIED', 'DISCREPANCY'] as const).map(f => (
+              <button
+                key={f}
+                onClick={() => setAuditFilter(f)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  auditFilter === f
+                    ? 'bg-orange-600 text-white shadow-md'
+                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50'
+                }`}
+              >
+                {f === 'ALL' && (language === 'am' ? 'ሁሉም ቲኬቶች' : 'All Tickets')}
+                {f === 'PENDING' && (language === 'am' ? 'ኦዲት በመጠባበቅ ላይ' : 'Pending Audit')}
+                {f === 'VERIFIED' && (language === 'am' ? 'የጸደቁ / የተረጋገጡ' : 'Verified Resolution')}
+                {f === 'DISCREPANCY' && (language === 'am' ? 'ግድፈት የተጠቆመባቸው' : 'Flagged Discrepancies')}
+              </button>
+            ))}
+          </div>
+
+          {/* Bilateral Comparison List */}
+          <div className="space-y-4">
+            {complaints
+              .filter(c => {
+                const status = c.adminVerificationStatus || 'PENDING_AUDIT';
+                if (auditFilter === 'PENDING') return status === 'PENDING_AUDIT';
+                if (auditFilter === 'VERIFIED') return status === 'VERIFIED_OK';
+                if (auditFilter === 'DISCREPANCY') return status === 'DISCREPANCY_FLAGGED';
+                return true;
+              })
+              .map(ticket => {
+                const auditStatus = ticket.adminVerificationStatus || 'PENDING_AUDIT';
+                return (
+                  <div
+                    key={ticket.id}
+                    className="p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 transition-colors"
+                  >
+                    {/* Header bar of ticket */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center space-x-2">
+                        <span className="px-2.5 py-1 rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-400 font-mono font-bold text-xs">
+                          {ticket.ticketNumber}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500 font-mono">
+                          {ticket.createdAt}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          ticket.priority === 'URGENT' ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-400 border border-red-300' : 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-cyan-400'
+                        }`}>
+                          {ticket.priority}
+                        </span>
+                      </div>
+
+                      {/* Admin Audit Badge */}
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold font-mono ${
+                        auditStatus === 'VERIFIED_OK'
+                          ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-600'
+                          : auditStatus === 'DISCREPANCY_FLAGGED'
+                          ? 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 border border-red-300 dark:border-red-600 animate-pulse'
+                          : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-600'
+                      }`}>
+                        {auditStatus === 'VERIFIED_OK' && (language === 'am' ? '✔ በአስተዳዳሪ የተረጋገጠ' : '✔ VERIFIED BY ADMIN')}
+                        {auditStatus === 'DISCREPANCY_FLAGGED' && (language === 'am' ? '⚠ ግድፈት ተገኝቷል (ድጋሚ እንዲታይ)' : '⚠ DISCREPANCY FLAGGED')}
+                        {auditStatus === 'PENDING_AUDIT' && (language === 'am' ? '⏳ አስተዳዳሪ ኦዲት በመጠባበቅ ላይ' : '⏳ PENDING ADMIN AUDIT')}
+                      </span>
+                    </div>
+
+                    {/* Bilateral Two-Column Comparison */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Left: Student Side */}
+                      <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 space-y-2.5">
+                        <div className="flex items-center justify-between pb-2 border-b border-blue-200/60 dark:border-blue-900/40">
+                          <span className="text-xs font-black text-blue-900 dark:text-blue-300 uppercase tracking-wider flex items-center space-x-1.5">
+                            <Users className="w-3.5 h-3.5" />
+                            <span>{language === 'am' ? 'የተማሪው ቅሬታና ሪፖርት' : 'Student Complaint Side'}</span>
+                          </span>
+                          <span className="text-[10px] font-mono text-blue-700 dark:text-cyan-300 font-bold">
+                            {ticket.studentId}
+                          </span>
+                        </div>
+
+                        <div className="text-xs space-y-1">
+                          <p className="text-slate-800 dark:text-slate-200 font-bold">{ticket.studentName}</p>
+                          <p className="text-slate-600 dark:text-slate-400">
+                            {ticket.dormitoryName} • {ticket.roomNumber}
+                          </p>
+                          <p className="text-slate-700 dark:text-slate-300 italic pt-1">
+                            "{ticket.description}"
+                          </p>
+                        </div>
+
+                        {/* Defect Photo Thumbnail if uploaded */}
+                        {ticket.imageUrl && (
+                          <div className="pt-2">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                              {language === 'am' ? 'የተያያዘ የብልሽት ፎቶ' : 'Attached Defect Photo'}
+                            </span>
+                            <div className="relative group w-24 h-24 rounded-lg overflow-hidden border border-blue-300 dark:border-blue-700 cursor-pointer shadow-sm">
+                              <img
+                                src={ticket.imageUrl}
+                                alt="Defect"
+                                className="w-full h-full object-cover group-hover:scale-110 transition duration-300"
+                                onClick={() => setPreviewDefectPhoto(ticket.imageUrl || null)}
+                              />
+                              <div
+                                onClick={() => setPreviewDefectPhoto(ticket.imageUrl || null)}
+                                className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right: Maintenance Staff Side */}
+                      <div className="p-4 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2.5">
+                        <div className="flex items-center justify-between pb-2 border-b border-amber-200/60 dark:border-amber-900/40">
+                          <span className="text-xs font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider flex items-center space-x-1.5">
+                            <Wrench className="w-3.5 h-3.5" />
+                            <span>{language === 'am' ? 'የጥገና ሰራተኛው ሪፖርት' : 'Maintenance Staff Side'}</span>
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
+                            ticket.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400'
+                          }`}>
+                            {ticket.status}
+                          </span>
+                        </div>
+
+                        <div className="text-xs space-y-1">
+                          <p className="text-slate-800 dark:text-slate-200 font-bold">
+                            {ticket.assignedStaffName || (language === 'am' ? 'የኤሌክትሪክና ፕላምቢንግ ቴክኒሻን' : 'Electrical & Plumbing Technician')}
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-400">
+                            {language === 'am' ? 'የጥገና ማስታወሻ:' : 'Technician Action Log:'}
+                          </p>
+                          <p className="text-slate-700 dark:text-slate-300 italic pt-1">
+                            {ticket.repairNotes || (ticket.status === 'COMPLETED' ? 'Work completed and confirmed functioning.' : 'Inspection scheduled by facilities team.')}
+                          </p>
+                        </div>
+
+                        {ticket.adminAuditNotes && (
+                          <div className="mt-2 p-2 bg-white dark:bg-slate-900 rounded-lg border border-red-200 dark:border-red-900 text-[11px] text-red-700 dark:text-red-300">
+                            <strong>{language === 'am' ? 'የአስተዳዳሪ አስተያየት:' : 'Admin Note:'}</strong> {ticket.adminAuditNotes}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Action Bar for Admin Audit */}
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          adminAuditComplaint(ticket.id, 'VERIFIED_OK', 'Verified satisfactory repair by Super Admin');
+                          showToast(language === 'am' ? `ቲኬት ${ticket.ticketNumber} በስኬት ተረጋግጦ ጸድቋል!` : `Ticket ${ticket.ticketNumber} verified and approved!`);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm flex items-center space-x-1.5 transition cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{language === 'am' ? 'ስራውን አረጋግጥ (አጽድቅ)' : 'Approve & Verify Resolution'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscrepancyTicketId(ticket.id);
+                          setDiscrepancyNote('');
+                          setShowDiscrepancyModal(true);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-sm flex items-center space-x-1.5 transition cursor-pointer"
+                      >
+                        <AlertTriangle className="w-4 h-4" />
+                        <span>{language === 'am' ? 'ግድፈት ጠቁም (ድጋሚ እንዲሰራ)' : 'Flag Discrepancy & Reopen'}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
       {/* TAB 5: AUDIT TRAIL */}
       {/* ==================================================== */}
       {activeTab === 'audit' && (
@@ -1715,25 +2125,34 @@ export const SuperAdminDashboard: React.FC = () => {
             <span className="text-xs font-mono text-slate-500">{auditLogs.length} Records</span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-blue-500/30 bg-white dark:bg-slate-900/90 shadow-sm dark:shadow-xl relative overflow-hidden transition-all">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-mono text-[10px] uppercase border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-gradient-to-r from-slate-100 via-blue-50/40 to-slate-100 dark:from-slate-950 dark:to-slate-900 text-slate-700 dark:text-cyan-300 font-mono text-[10px] uppercase border-b border-slate-200 dark:border-slate-800 tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Action</th>
-                  <th className="py-3 px-4">Details</th>
-                  <th className="py-3 px-4">IP Address</th>
+                  <th className="py-3 px-4 font-bold">Timestamp</th>
+                  <th className="py-3 px-4 font-bold">User</th>
+                  <th className="py-3 px-4 font-bold">Action</th>
+                  <th className="py-3 px-4 font-bold">Details</th>
+                  <th className="py-3 px-4 font-bold">IP Address</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono text-[11px]">
                 {auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
-                    <td className="py-2.5 px-4 text-slate-500">{log.timestamp}</td>
-                    <td className="py-2.5 px-4 font-bold text-cyan-700 dark:text-cyan-300">{log.userName} ({log.userRole})</td>
-                    <td className="py-2.5 px-4 text-amber-600 dark:text-amber-300 font-bold">{log.action}</td>
-                    <td className="py-2.5 px-4 text-slate-800 dark:text-slate-300 font-sans text-xs">{log.details}</td>
-                    <td className="py-2.5 px-4 text-slate-400">{log.ipAddress}</td>
+                  <tr key={log.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-950/20 transition-colors">
+                    <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{log.timestamp}</td>
+                    <td className="py-2.5 px-4 font-bold text-blue-700 dark:text-cyan-300">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800">
+                        {log.userName} ({log.userRole})
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        {log.action}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200 font-sans text-xs">{log.details}</td>
+                    <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{log.ipAddress}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1746,41 +2165,60 @@ export const SuperAdminDashboard: React.FC = () => {
       {/* TAB 6: SETTINGS & DATABASE BACKUP */}
       {/* ==================================================== */}
       {activeTab === 'settings' && (
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-6 animate-in fade-in max-w-3xl shadow-sm">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-            <Settings className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-            <span>{language === 'am' ? 'የዋቸሞ ዩኒቨርሲቲ ሲስተም ቅንብሮች' : 'Wachemo University System & Database Settings'}</span>
-          </h3>
+        <div className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-blue-500/30 space-y-6 animate-in fade-in max-w-3xl shadow-sm dark:shadow-xl relative overflow-hidden transition-all">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-600 dark:text-cyan-400 border border-blue-200 dark:border-blue-500/30 shadow-sm">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                {language === 'am' ? 'የዋቸሞ ዩኒቨርሲቲ ሲስተም ቅንብሮች' : 'Wachemo University System & Database Settings'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {language === 'am' ? 'የተቋም መረጃዎች፣ የዳታቤዝ ጥበቃና የደህንነት ማረጋገጫ' : 'Institutional metadata, database failover protocols & backup snapshots'}
+              </p>
+            </div>
+          </div>
 
-          <div className="space-y-4 text-xs">
-            <div className="p-4 bg-slate-50 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የተቋም ስም' : 'University Name'}</div>
-                <div className="text-slate-500 dark:text-slate-400">Wachemo University (ዋቸሞ ዩኒቨርሲቲ)</div>
+          <div className="space-y-3.5 text-xs">
+            <div className="p-4 bg-gradient-to-r from-sky-50/80 via-white to-sky-50/50 dark:from-slate-950 dark:to-slate-900 rounded-xl border border-sky-200/90 dark:border-slate-800 flex items-center justify-between shadow-sm">
+              <div className="flex items-center space-x-3">
+                <div className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-sm" />
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የተቋም ስም' : 'University Name'}</div>
+                  <div className="text-slate-600 dark:text-slate-400">Wachemo University (ዋቸሞ ዩኒቨርሲቲ)</div>
+                </div>
               </div>
-              <span className="text-cyan-700 dark:text-cyan-400 font-mono font-bold">Hosanna, Ethiopia</span>
+              <span className="text-sky-700 dark:text-sky-300 font-mono font-bold bg-sky-50 dark:bg-sky-950/60 px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800">Hosanna, Ethiopia</span>
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የአካዳሚክ ዓመት' : 'Current Academic Year'}</div>
-                <div className="text-slate-500 dark:text-slate-400">2024/2025 G.C. (2017 E.C.)</div>
+            <div className="p-4 bg-gradient-to-r from-sky-50/80 via-white to-cyan-50/40 dark:from-slate-950 dark:to-slate-900 rounded-xl border border-sky-200/90 dark:border-slate-800 flex items-center justify-between shadow-sm">
+              <div className="flex items-center space-x-3">
+                <div className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-sm animate-pulse" />
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የአካዳሚክ ዓመት' : 'Current Academic Year'}</div>
+                  <div className="text-slate-600 dark:text-slate-400">2026/2027 G.C. (2019 E.C.)</div>
+                </div>
               </div>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 font-bold border border-emerald-300 dark:border-emerald-800">
-                ACTIVE
+              <span className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 font-bold border border-sky-300 dark:border-sky-800 font-mono text-[11px]">
+                ACTIVE • 2026/27
               </span>
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የዳታቤዝ ጥበቃና ባክአፕ' : 'Database Backup & Security'}</div>
-                <div className="text-slate-500 dark:text-slate-400">PostgreSQL 17 Central Instance • Encrypted Automated Snapshots</div>
+            <div className="p-4 bg-gradient-to-r from-sky-50/80 via-white to-blue-50/40 dark:from-slate-950 dark:to-slate-900 rounded-xl border border-sky-200/90 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+              <div className="flex items-center space-x-3">
+                <div className="w-2.5 h-2.5 rounded-full bg-sky-600 shadow-sm" />
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የዳታቤዝ ጥበቃና ባክአፕ' : 'Database Backup & Security'}</div>
+                  <div className="text-slate-600 dark:text-slate-400">PostgreSQL 17 Central Instance • Encrypted Automated Snapshots</div>
+                </div>
               </div>
               <button
                 onClick={() => alert(language === 'am' ? 'የዳታቤዝ ባክአፕ ተፈጥሯል: wachemo_backup_snapshot.sql (መጠን: 42.8 MB)' : 'Database Snapshot Generated: wachemo_backup_snapshot.sql (Size: 42.8 MB)')}
-                className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded text-xs transition cursor-pointer"
+                className="px-4 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold rounded-xl text-xs transition shadow-md shadow-sky-500/20 cursor-pointer self-start sm:self-auto"
               >
-                {language === 'am' ? 'ባክአፕ ፍጠር' : 'Create Backup Snapshot'}
+                {language === 'am' ? '💾 ባክአፕ ፍጠር' : '💾 Create Backup Snapshot'}
               </button>
             </div>
           </div>
@@ -2306,18 +2744,61 @@ export const SuperAdminDashboard: React.FC = () => {
             )}
 
             <form onSubmit={handleAddStudentSubmit} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('table.studentId')} *</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. WU/2024/099"
-                    value={newStudentId}
-                    onChange={(e) => setNewStudentId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-mono"
-                    required
-                  />
+              {/* Student Category Selector */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'የተማሪ ዓይነት (Student Category)' : 'Student Category'} *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { id: 'SENIOR' as StudentCategory, en: 'Senior (WCU ID)', am: 'ነባር ተማሪ' },
+                    { id: 'FRESHMAN' as StudentCategory, en: 'Freshman (Entrance)', am: 'ፍሬሽማን (አዲስ)' },
+                    { id: 'REMEDIAL' as StudentCategory, en: 'Remedial (Entrance)', am: 'ሪሜዲያል' }
+                  ]).map(cat => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setNewStudentCategory(cat.id)}
+                      className={`py-2 px-2 rounded-lg font-bold border text-[11px] transition cursor-pointer ${
+                        newStudentCategory === cat.id
+                          ? 'bg-sky-600 border-sky-500 text-white shadow-sm'
+                          : 'bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-sky-50'
+                      }`}
+                    >
+                      {language === 'am' ? cat.am : cat.en}
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {newStudentCategory === 'SENIOR' ? (
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('table.studentId')} *</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. WCU/2026/0099"
+                      value={newStudentId}
+                      onChange={(e) => setNewStudentId(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-mono"
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                      {language === 'am' ? 'የመግቢያ መታወቂያ (Entrance ID)' : 'Entrance ID'} *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={newStudentCategory === 'FRESHMAN' ? 'e.g. ENT/2026/1003' : 'e.g. REM/2026/2003'}
+                      value={newStudentEntranceId}
+                      onChange={(e) => setNewStudentEntranceId(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-sky-400 dark:border-sky-600 rounded text-slate-900 dark:text-white font-mono"
+                      required
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('table.gender')}</label>
                   <select
@@ -2330,6 +2811,14 @@ export const SuperAdminDashboard: React.FC = () => {
                   </select>
                 </div>
               </div>
+
+              {(newStudentCategory === 'FRESHMAN' || newStudentCategory === 'REMEDIAL') && (
+                <div className="p-2 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-800 dark:text-sky-300">
+                  {language === 'am'
+                    ? 'ማሳሰቢያ፡ ተማሪው በሙሉ ስምና በመግቢያ መታወቂያ ሲመዘገብ ሲስተሙ በራሱ WCU/batch/**** መታወቂያ ይፈጥራል::'
+                    : 'Auto-ID Rule: When this student registers with Full Name & Entrance ID, the system automatically generates their WCU/batch/**** ID.'}
+                </div>
+              )}
 
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{language === 'am' ? 'ሙሉ ስም (በእንግሊዝኛ)' : 'Full Name (English)'} *</label>
@@ -2354,69 +2843,75 @@ export const SuperAdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.college')} *</label>
-                <select
-                  value={newStudentCollege}
-                  onChange={(e) => {
-                    setNewStudentCollege(e.target.value);
-                    const validDepts = departments.filter(d => d.collegeName === e.target.value);
-                    setNewStudentDept(validDepts[0]?.name || '');
-                  }}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-                  required
-                >
-                  <option value="">-- {t('auth.college')} --</option>
-                  {colleges.map(c => (
-                    <option key={c.id} value={c.name}>
-                      {language === 'am' ? c.amharicName : c.name} ({c.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {newStudentCategory === 'SENIOR' && (
+                <>
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.college')} *</label>
+                    <select
+                      value={newStudentCollege}
+                      onChange={(e) => {
+                        setNewStudentCollege(e.target.value);
+                        const validDepts = departments.filter(d => d.collegeName === e.target.value);
+                        setNewStudentDept(validDepts[0]?.name || '');
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                      required
+                    >
+                      <option value="">-- {t('auth.college')} --</option>
+                      {colleges.map(c => (
+                        <option key={c.id} value={c.name}>
+                          {language === 'am' ? c.amharicName : c.name} ({c.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.department')} *</label>
-                <select
-                  value={newStudentDept}
-                  onChange={(e) => setNewStudentDept(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-                  required
-                >
-                  <option value="">-- {t('auth.department')} --</option>
-                  {departments
-                    .filter(d => !newStudentCollege || d.collegeName === newStudentCollege)
-                    .map(d => (
-                      <option key={d.id} value={d.name}>
-                        {language === 'am' ? d.amharicName : d.name} ({d.code})
-                      </option>
-                    ))}
-                </select>
-              </div>
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.department')} *</label>
+                    <select
+                      value={newStudentDept}
+                      onChange={(e) => setNewStudentDept(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                      required
+                    >
+                      <option value="">-- {t('auth.department')} --</option>
+                      {departments
+                        .filter(d => !newStudentCollege || d.collegeName === newStudentCollege)
+                        .map(d => (
+                          <option key={d.id} value={d.name}>
+                            {language === 'am' ? d.amharicName : d.name} ({d.code})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </>
+              )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.batch')}</label>
-                  <select
-                    value={newStudentBatch}
-                    onChange={(e) => setNewStudentBatch(e.target.value)}
-                    className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-                  >
-                    {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
-                  </select>
+              {newStudentCategory === 'SENIOR' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.batch')}</label>
+                    <select
+                      value={newStudentBatch}
+                      onChange={(e) => setNewStudentBatch(e.target.value)}
+                      className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                    >
+                      {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.semester')}</label>
+                    <select
+                      value={newStudentSemester}
+                      onChange={(e) => setNewStudentSemester(e.target.value)}
+                      className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                    >
+                      {semesters.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                    </select>
+                  </div>
                 </div>
-
-                <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('auth.semester')}</label>
-                  <select
-                    value={newStudentSemester}
-                    onChange={(e) => setNewStudentSemester(e.target.value)}
-                    className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-                  >
-                    {semesters.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
+              )}
 
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
@@ -2469,14 +2964,14 @@ export const SuperAdminDashboard: React.FC = () => {
               rows={6}
               value={uploadText}
               onChange={(e) => setUploadText(e.target.value)}
-              placeholder={`WU/2024/050, Ermias Alemu Desta, ኤርሚያስ አለሙ ደስታ, College of Engineering and Technology, Software Engineering, Batch 2024, Semester 1, Male\nWU/2024/051, Hanna Girma Tsegaye, ሃና ግርማ ፀጋዬ, College of Natural and Computational Sciences, Computer Science, Batch 2024, Semester 1, Female`}
+              placeholder={`WCU/2026/0050, Ermias Alemu Desta, ኤርሚያስ አለሙ ደስታ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Male\nWCU/2026/0051, Hanna Girma Tsegaye, ሃና ግርማ ፀጋዬ, College of Natural and Computational Sciences, Computer Science, Batch 2026, Semester 1, Female`}
               className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
             />
 
             <div className="flex justify-between items-center pt-2">
               <button
                 type="button"
-                onClick={() => setUploadText(`WU/2024/060, Betelhem Tefera, ቤተልሔም ተፈራ, College of Engineering and Technology, Software Engineering, Batch 2024, Semester 1, Female\nWU/2024/061, Kalkidan Bekele, ቃልኪዳን በቀለ, College of Business and Economics, Accounting and Finance, Batch 2024, Semester 1, Female\nWU/2024/062, Natnael Getnet, ናትናኤል ጌትነት, College of Medicine and Health Sciences, Public Health, Batch 2024, Semester 1, Male`)}
+                onClick={() => setUploadText(`WCU/2026/0060, Betelhem Tefera, ቤተልሔም ተፈራ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Female\nWCU/2026/0061, Kalkidan Bekele, ቃልኪዳን በቀለ, College of Business and Economics, Accounting and Finance, Batch 2026, Semester 1, Female\nWCU/2026/0062, Natnael Getnet, ናትናኤል ጌትነት, College of Medicine and Health Sciences, Public Health, Batch 2026, Semester 1, Male`)}
                 className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
               >
                 Insert Sample Batch Data
@@ -2504,11 +2999,11 @@ export const SuperAdminDashboard: React.FC = () => {
       )}
 
       {/* ==================================================== */}
-      {/* MODAL: ADD STAFF USER */}
+      {/* MODAL: ADD STAFF USER (PHOTO & PHONE MANDATORY)       */}
       {/* ==================================================== */}
       {showAddStaffModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-amber-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-amber-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
                 <UserPlus className="w-4 h-4 text-amber-500" />
@@ -2520,12 +3015,68 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
 
             {staffSuccessMsg && (
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 text-emerald-800 dark:text-emerald-300 text-xs rounded">
-                {staffSuccessMsg}
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 text-emerald-800 dark:text-emerald-300 text-xs rounded-xl flex items-center space-x-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600" />
+                <span>{staffSuccessMsg}</span>
               </div>
             )}
 
-            <form onSubmit={handleAddStaffSubmit} className="space-y-3 text-xs">
+            {staffPhotoError && (
+              <div className="p-3 bg-red-50 dark:bg-red-950/80 border border-red-300 text-red-800 dark:text-red-300 text-xs rounded-xl flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 text-red-600" />
+                <span>{staffPhotoError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAddStaffSubmit} className="space-y-3.5 text-xs">
+              {/* Mandatory Staff Photo Upload */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1.5 font-bold">
+                  {language === 'am' ? 'የሰራተኛው የፕሮፋይል ፎቶ (ግዴታ)' : 'Staff Profile Photo (Mandatory)'} *
+                </label>
+                <input
+                  type="file"
+                  ref={staffPhotoInputRef}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setStaffPhoto(reader.result as string);
+                        setStaffPhotoError('');
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  accept="image/*"
+                  className="hidden"
+                />
+
+                <div className="flex items-center space-x-3.5">
+                  <div className="w-16 h-16 rounded-xl border-2 border-dashed border-amber-400 dark:border-amber-500 overflow-hidden bg-slate-50 dark:bg-slate-950 flex items-center justify-center shrink-0">
+                    {staffPhoto ? (
+                      <img src={staffPhoto} alt="Staff Preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <Camera className="w-6 h-6 text-slate-400" />
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => staffPhotoInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center space-x-1.5 cursor-pointer transition shadow-sm"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{language === 'am' ? 'ፎቶ ምረጥ / ጫን *' : 'Upload Staff Photo *'}</span>
+                    </button>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {staffPhoto ? (language === 'am' ? 'ፎቶ ተመርጧል ✔' : 'Photo selected ✔') : (language === 'am' ? 'ፎቶ መጫን ግዴታ ነው' : 'Mandatory staff identification photo')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{language === 'am' ? 'ሙሉ ስም (በእንግሊዝኛ)' : 'Staff Full Name (English)'} *</label>
                 <input
@@ -2533,7 +3084,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   placeholder="e.g. Proctor Almaz Negash"
                   value={staffName}
                   onChange={(e) => setStaffName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
                   required
                 />
               </div>
@@ -2545,7 +3096,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   placeholder="e.g. ፕሮክተር አልማዝ ነጋሽ"
                   value={staffNameAm}
                   onChange={(e) => setStaffNameAm(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -2556,19 +3107,23 @@ export const SuperAdminDashboard: React.FC = () => {
                   placeholder="e.g. almaz.n@wachemo.edu.et"
                   value={staffEmail}
                   onChange={(e) => setStaffEmail(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-mono"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
                   required
                 />
               </div>
 
+              {/* Mandatory Phone Number */}
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">Phone Number</label>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'ስልክ ቁጥር (ግዴታ)' : 'Phone Number (Mandatory)'} *
+                </label>
                 <input
                   type="text"
-                  placeholder="+251 911 000000"
+                  placeholder="+251 911 234567"
                   value={staffPhone}
                   onChange={(e) => setStaffPhone(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  required
                 />
               </div>
 
@@ -2577,7 +3132,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 <select
                   value={staffRole}
                   onChange={(e) => setStaffRole(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-semibold"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
                 >
                   <option value="DORMITORY_MANAGER">{t('role.DORMITORY_MANAGER')}</option>
                   <option value="ACCOMMODATION_OFFICER">{t('role.ACCOMMODATION_OFFICER')}</option>
@@ -2592,7 +3147,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   <select
                     value={staffAssignedDorm}
                     onChange={(e) => setStaffAssignedDorm(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-bold"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
                   >
                     {dormitories.map(d => (
                       <option key={d.id} value={d.name}>
@@ -2611,7 +3166,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     value={staffAssignedArea}
                     onChange={(e) => setStaffAssignedArea(e.target.value)}
                     placeholder="e.g. Central Accommodation Unit"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
                   />
                 </div>
               )}
@@ -2620,18 +3175,264 @@ export const SuperAdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddStaffModal(false)}
-                  className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded font-semibold cursor-pointer"
+                  className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold cursor-pointer"
                 >
                   {t('btn.cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded shadow-sm cursor-pointer"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-sm cursor-pointer"
                 >
                   Create Staff Account
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: ADD DORMITORY BLOCK                           */}
+      {/* ==================================================== */}
+      {showAddDormModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-blue-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                <Bed className="w-5 h-5 text-amber-500" />
+                <span>{language === 'am' ? 'አዲስ የተማሪዎች ማደሪያ ብሎክ መዝግብ' : 'Add New Dormitory Residential Block'}</span>
+              </h3>
+              <button onClick={() => setShowAddDormModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddDormSubmit} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'የብሎክ ስም (እንግሊዝኛ) *' : 'Block Name (English) *'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Block 48 - Aba Jifar Hall"
+                    value={newDormNameEn}
+                    onChange={(e) => setNewDormNameEn(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'የብሎክ ስም (አማርኛ) *' : 'Block Name (Amharic) *'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ብሎክ 48 - አባ ጅፋር አዳራሽ"
+                    value={newDormNameAm}
+                    onChange={(e) => setNewDormNameAm(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'የብሎክ ቁጥር *' : 'Block Number *'}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Block 48"
+                    value={newDormBlockNum}
+                    onChange={(e) => setNewDormBlockNum(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'የጾታ ዓይነት *' : 'Gender Type *'}
+                  </label>
+                  <select
+                    value={newDormGender}
+                    onChange={(e) => setNewDormGender(e.target.value as any)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                  >
+                    <option value="MALE">{language === 'am' ? 'ወንድ (MALE)' : 'Men (MALE)'}</option>
+                    <option value="FEMALE">{language === 'am' ? 'ሴት (FEMALE)' : 'Women (FEMALE)'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'ጠቅላላ ወለሎች' : 'Floors'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={newDormFloors}
+                    onChange={(e) => setNewDormFloors(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'ጠቅላላ ክፍሎች' : 'Rooms'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newDormRooms}
+                    onChange={(e) => setNewDormRooms(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                    {language === 'am' ? 'ጠቅላላ አልጋዎች' : 'Total Beds'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newDormBeds}
+                    onChange={(e) => setNewDormBeds(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'ኃላፊ ፕሮክተር / አስተዳዳሪ ስም' : 'Assigned Proctor / Manager Name'}
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Proctor Yohannes Haile"
+                  value={newDormProctor}
+                  onChange={(e) => setNewDormProctor(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'የህንፃ ፎቶ' : 'Block Campus Photo'}
+                </label>
+                <select
+                  value={newDormImage}
+                  onChange={(e) => setNewDormImage(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-xs"
+                >
+                  <option value="/assets/images/dormitory_blocks.jpg">Dormitory Blocks (Standard)</option>
+                  <option value="/assets/images/campus_gate.jpg">Campus Gate Block View</option>
+                  <option value="/assets/images/campus_fountain.jpg">Central Plaza Block View</option>
+                  <option value="/assets/images/campus_aerial.jpg">Campus Aerial Block View</option>
+                  <option value="/assets/images/graduation_ceremony.jpg">Academic Quad Block View</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowAddDormModal(false)}
+                  className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold cursor-pointer"
+                >
+                  {t('btn.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl shadow-sm cursor-pointer"
+                >
+                  {language === 'am' ? 'ብሎኩን መዝግብ' : 'Register Dormitory Block'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: FLAG DISCREPANCY & REOPEN TICKET              */}
+      {/* ==================================================== */}
+      {showDiscrepancyModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-red-300 dark:border-red-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-red-600 dark:text-red-400 flex items-center space-x-2">
+                <AlertTriangle className="w-5 h-5" />
+                <span>{language === 'am' ? 'የጥገና ግድፈት መመዝገቢያ' : 'Flag Repair Discrepancy'}</span>
+              </h3>
+              <button onClick={() => setShowDiscrepancyModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {language === 'am'
+                ? 'በተማሪው ሪፖርትና በቴክኒሻኑ ስራ መካከል የተገኘውን ግድፈት ይግለጹ:: ቲኬቱ ወደ "በሂደት ላይ" ተመልሶ ለጥገና ሰራተኛው ይላካል::'
+                : 'State the discrepancy between student complaint and technician notes. The ticket will be reopened to IN_PROGRESS for rectification.'}
+            </p>
+
+            <textarea
+              rows={4}
+              value={discrepancyNote}
+              onChange={(e) => setDiscrepancyNote(e.target.value)}
+              placeholder={language === 'am' ? 'ምሳሌ፡ ተማሪው ችግሩ እንዳልተፈታ አመልክቷል፣ የተለወጠው ቱቦ አሁንም ያፈሳል...' : 'e.g. Student reported the leak continues after repair. Seal was improperly seated. Needs re-inspection.'}
+              className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+              required
+            />
+
+            <div className="flex justify-end space-x-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setShowDiscrepancyModal(false)}
+                className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-semibold cursor-pointer"
+              >
+                {t('btn.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!discrepancyNote.trim()) return;
+                  if (discrepancyTicketId) {
+                    adminAuditComplaint(discrepancyTicketId, 'DISCREPANCY_FLAGGED', discrepancyNote.trim());
+                    showToast(language === 'am' ? 'ግድፈት ተመዝግቧል፣ ቲኬቱ ድጋሚ እንዲሰራ ተልኳል!' : 'Discrepancy logged! Ticket reopened for repair.');
+                  }
+                  setShowDiscrepancyModal(false);
+                }}
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl text-xs shadow-sm cursor-pointer"
+              >
+                {language === 'am' ? 'ግድፈት መዝግብና ድጋሚ ላክ' : 'Flag & Reopen Ticket'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* ENLARGED DEFECT PHOTO PREVIEW MODAL                  */}
+      {/* ==================================================== */}
+      {previewDefectPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setPreviewDefectPhoto(null)}
+        >
+          <div className="relative max-w-2xl max-h-[85vh] bg-slate-950 rounded-2xl overflow-hidden border border-white/20 shadow-2xl p-2" onClick={(e) => e.stopPropagation()}>
+            <img src={previewDefectPhoto} alt="Enlarged Defect" className="max-w-full max-h-[75vh] object-contain rounded-xl" />
+            <button
+              onClick={() => setPreviewDefectPhoto(null)}
+              className="absolute top-4 right-4 p-2 bg-black/70 hover:bg-black text-white rounded-full transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import {
   User,
   UserRole,
+  StudentCategory,
   OfficialStudentRecord,
   College,
   Department,
@@ -33,6 +34,7 @@ interface VerificationResult {
   success: boolean;
   message: string;
   matchedRecord?: OfficialStudentRecord;
+  generatedStudentId?: string;
   flagReason?: string;
 }
 
@@ -47,8 +49,11 @@ interface AuthContextType {
   // Verification & Registration
   officialStudents: OfficialStudentRecord[];
   registerAndVerifyStudent: (data: {
+    studentCategory?: StudentCategory;
     studentId: string;
+    entranceId?: string;
     fullName: string;
+    phone?: string;
     collegeName: string;
     departmentName: string;
     batch: string;
@@ -58,6 +63,7 @@ interface AuthContextType {
     photo?: string;
   }) => VerificationResult;
   updateUserProfileAvatar: (avatarUrl: string) => void;
+  generateStudentIdCardOnce: () => { success: boolean; message: string; user?: User };
 
   // Admin Data Management
   colleges: College[];
@@ -96,9 +102,14 @@ interface AuthContextType {
   allocateBed: (applicationId: string, dormName: string, roomNumber: string, bedNumber: string) => void;
   runAiAutoAllocation: () => { count: number; message: string };
 
+  // Dormitory Management Actions
+  addDormitory: (dorm: Omit<Dormitory, 'id'>) => void;
+  deleteDormitory: (id: string) => { success: boolean; message: string };
+
   // Maintenance Actions
   submitComplaint: (complaint: Omit<MaintenanceComplaint, 'id' | 'ticketNumber' | 'createdAt' | 'status'>) => MaintenanceComplaint;
   updateComplaintStatus: (id: string, status: MaintenanceComplaint['status'], repairNotes?: string) => void;
+  adminAuditComplaint: (id: string, status: 'VERIFIED_OK' | 'DISCREPANCY_FLAGGED', notes: string) => void;
 
   // Property Actions
   addProperty: (property: Omit<Property, 'id'>) => void;
@@ -117,7 +128,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [officialStudents, setOfficialStudents] = useState<OfficialStudentRecord[]>(() => {
     const saved = localStorage.getItem('wu_official_students');
-    return saved ? JSON.parse(saved) : INITIAL_OFFICIAL_STUDENTS;
+    if (!saved) return INITIAL_OFFICIAL_STUDENTS;
+    const parsed: OfficialStudentRecord[] = JSON.parse(saved);
+    const existingIds = new Set(parsed.map(s => s.id));
+    const missingSeeds = INITIAL_OFFICIAL_STUDENTS.filter(s => !existingIds.has(s.id));
+    return missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
   });
 
   const [colleges, setColleges] = useState<College[]>(() => {
@@ -286,10 +301,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ==========================================
   // Section 5: Student Registration & Official Verification Process
+  // Supports: SENIOR (WCU/batch/****) & FRESHMAN / REMEDIAL (Entrance ID + Full Name -> Auto WCU/batch/****)
   // ==========================================
   const registerAndVerifyStudent = (data: {
+    studentCategory?: StudentCategory;
     studentId: string;
+    entranceId?: string;
     fullName: string;
+    phone?: string;
     collegeName: string;
     departmentName: string;
     batch: string;
@@ -298,8 +317,136 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatar?: string;
     photo?: string;
   }): VerificationResult => {
-    const cleanId = data.studentId.trim().toUpperCase();
+    const category: StudentCategory = data.studentCategory || 'SENIOR';
     const cleanName = data.fullName.trim().toLowerCase();
+    const studentAvatar = data.avatar || data.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+
+    // FRESHMAN or REMEDIAL FLOW: Verify Entrance ID + Full Name, then Auto-Generate WCU/batch/**** ID
+    if (category === 'FRESHMAN' || category === 'REMEDIAL') {
+      const cleanEntranceId = (data.entranceId || '').trim().toUpperCase();
+      if (!cleanEntranceId) {
+        return {
+          success: false,
+          message: `Please enter your official ${category === 'FRESHMAN' ? 'Freshman' : 'Remedial'} Entrance ID.`
+        };
+      }
+
+      const alreadyUser = allUsers.find(u => u.entranceId?.toUpperCase() === cleanEntranceId);
+      if (alreadyUser) {
+        return {
+          success: false,
+          message: `Security Alert: Entrance ID ${cleanEntranceId} is already registered (Assigned Student ID: ${alreadyUser.studentId}). Multiple accounts are prohibited.`
+        };
+      }
+
+      const officialRecord = officialStudents.find(s => {
+        const recCat = s.studentCategory || 'SENIOR';
+        const matchEnt = s.entranceId?.trim().toUpperCase() === cleanEntranceId;
+        const matchFallbackId = recCat === category && s.studentId?.trim().toUpperCase() === cleanEntranceId;
+        return recCat === category && (matchEnt || matchFallbackId);
+      });
+
+      if (!officialRecord) {
+        logAudit('ENTRANCE_REGISTRATION_FAILED', `No ${category} Admin roster entry found for Entrance ID: ${cleanEntranceId}`);
+        return {
+          success: false,
+          message: `Official Verification Failed: Entrance ID ${cleanEntranceId} was not found in the ${category} admission roster uploaded by Admin.`
+        };
+      }
+
+      if (officialRecord.isRegistered) {
+        return {
+          success: false,
+          message: `This ${category} Entrance ID (${cleanEntranceId}) has already been verified and registered.`
+        };
+      }
+
+      const nameMatch =
+        officialRecord.fullName.trim().toLowerCase() === cleanName ||
+        (officialRecord.amharicName && officialRecord.amharicName.trim() === data.fullName.trim());
+
+      if (!nameMatch) {
+        setOfficialStudents(prev => prev.map(s =>
+          s.id === officialRecord.id
+            ? { ...s, status: 'FLAGGED', notes: `${category} Entrance verification failed: Full Name mismatch` }
+            : s
+        ));
+        logAudit('ENTRANCE_REGISTRATION_FLAGGED', `${category} registration for ${cleanEntranceId} flagged due to name mismatch.`);
+        return {
+          success: false,
+          flagReason: 'Name Mismatch: Full Name does not match the Admin admission roster for this Entrance ID.',
+          message: 'Verification Denied: Submitted Full Name does not match Admin official record for this Entrance ID. Record flagged for review.'
+        };
+      }
+
+      // Generate official WCU/batch/**** ID strictly from the registration date year!
+      const batchYear = String(new Date().getFullYear());
+      const idPattern = new RegExp(`^WCU/${batchYear}/(\\d{4})$`, 'i');
+      let maxSeq = 0;
+
+      [...officialStudents.map(s => s.studentId), ...allUsers.map(u => u.studentId || '')].forEach(idStr => {
+        const m = idStr.trim().match(idPattern);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (num > maxSeq) maxSeq = num;
+        }
+      });
+
+      const generatedStudentId = `WCU/${batchYear}/${String(maxSeq + 1).padStart(4, '0')}`;
+      const finalCollege = category === 'REMEDIAL' ? 'Remedial Studies Directorate' : 'Freshman Studies Directorate';
+      const finalDept = category === 'REMEDIAL' ? 'Remedial Program' : 'Freshman Program';
+      const finalBatch = `Batch ${batchYear}`;
+      const finalSemester = 'Semester 1';
+
+      const updatedRecord: OfficialStudentRecord = {
+        ...officialRecord,
+        studentId: generatedStudentId,
+        collegeName: finalCollege,
+        departmentName: finalDept,
+        batch: finalBatch,
+        semester: finalSemester,
+        status: 'VERIFIED',
+        isRegistered: true,
+        avatar: studentAvatar,
+        notes: `${category} verified via Entrance ID ${cleanEntranceId}; Auto-ID: ${generatedStudentId}`
+      };
+
+      const newStudentUser: User = {
+        id: `user-stu-${Date.now()}`,
+        name: officialRecord.fullName,
+        amharicName: officialRecord.amharicName,
+        email: `${generatedStudentId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
+        role: 'STUDENT',
+        studentId: generatedStudentId,
+        entranceId: cleanEntranceId,
+        studentCategory: category,
+        idCardGenerated: false,
+        collegeId: finalCollege,
+        departmentName: finalDept,
+        batch: finalBatch,
+        semester: finalSemester,
+        phone: data.phone?.trim() || '+251 900 000000',
+        password: data.password,
+        avatar: studentAvatar,
+        status: 'ACTIVE'
+      };
+
+      setOfficialStudents(prev => prev.map(s => s.id === officialRecord.id ? updatedRecord : s));
+      setAllUsers(prev => [...prev, newStudentUser]);
+      setCurrentUser(newStudentUser);
+
+      logAudit('NEW_STUDENT_AUTO_ID_REGISTERED', `${category} student ${officialRecord.fullName} (Entrance: ${cleanEntranceId}) verified and assigned ID ${generatedStudentId}.`);
+
+      return {
+        success: true,
+        generatedStudentId,
+        matchedRecord: updatedRecord,
+        message: `Verification Confirmed! Your official Wachemo University Student ID has been generated: ${generatedStudentId}`
+      };
+    }
+
+    // SENIOR STUDENT FLOW (Existing behavior)
+    const cleanId = data.studentId.trim().toUpperCase();
 
     // 1. Check if student ID already registered
     const existingUser = allUsers.find(u => u.studentId?.toUpperCase() === cleanId);
@@ -350,17 +497,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // 4. Exact Match: Verify and approve student account with their uploaded photo
-    const studentAvatar = data.avatar || data.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
     const newStudentUser: User = {
       id: `user-stu-${Date.now()}`,
       name: officialRecord.fullName,
+      amharicName: officialRecord.amharicName,
       email: `${cleanId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
       role: 'STUDENT',
       studentId: officialRecord.studentId,
+      studentCategory: 'SENIOR',
+      idCardGenerated: false,
+      collegeId: officialRecord.collegeName,
       departmentName: officialRecord.departmentName,
       batch: officialRecord.batch,
       semester: officialRecord.semester,
-      phone: '+251 900 000000',
+      phone: data.phone?.trim() || '+251 900 000000',
       password: data.password,
       avatar: studentAvatar,
       status: 'ACTIVE'
@@ -381,8 +531,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return {
       success: true,
+      generatedStudentId: officialRecord.studentId,
       message: 'Official Verification Confirmed! Identity matched Wachemo University registrar records. Welcome to your Student Accommodation Portal.',
       matchedRecord: officialRecord
+    };
+  };
+
+  // Strict One-Time International CR80 ID Card Generation
+  const generateStudentIdCardOnce = () => {
+    if (!currentUser) {
+      return { success: false, message: 'No active student session found.' };
+    }
+    if (currentUser.idCardGenerated) {
+      return {
+        success: false,
+        message: `ID Card already generated once on ${currentUser.idCardGeneratedAt || 'earlier date'}. Generating another ID card is strictly prohibited.`
+      };
+    }
+
+    const serial = `WCU-ID-${new Date().getFullYear()}-${String(Math.floor(100000 + Math.random() * 900000))}`;
+    const timestamp = new Date().toLocaleString();
+    const updatedUser: User = {
+      ...currentUser,
+      idCardGenerated: true,
+      idCardGeneratedAt: timestamp,
+      idCardSerial: serial
+    };
+
+    setCurrentUser(updatedUser);
+    setAllUsers(prev => prev.map(u => u.id === currentUser.id ? updatedUser : u));
+    logAudit('STUDENT_ID_CARD_GENERATED_ONCE', `Issued one-time CR80 ID Card (${serial}) for ${currentUser.name} (${currentUser.studentId}).`);
+
+    return {
+      success: true,
+      message: `Official International ID Card (${serial}) generated successfully! This was your one-time generation.`,
+      user: updatedUser
     };
   };
 
@@ -673,6 +856,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logAudit('MAINTENANCE_STATUS_UPDATED', `Ticket ${id} status moved to ${status}`);
   };
 
+  // Dormitory Management
+  const addDormitory = (dormData: Omit<Dormitory, 'id'>) => {
+    const newDorm: Dormitory = {
+      ...dormData,
+      id: `dorm-${Date.now()}`
+    };
+    setDormitories(prev => [...prev, newDorm]);
+    logAudit('DORMITORY_ADDED', `Super Admin added dormitory block: ${newDorm.name} (${newDorm.blockNumber})`);
+  };
+
+  const deleteDormitory = (dormId: string) => {
+    const dormToDelete = dormitories.find(d => d.id === dormId);
+    setDormitories(prev => prev.filter(d => d.id !== dormId));
+    logAudit('DORMITORY_DELETED', `Super Admin deleted dormitory block: ${dormToDelete?.name || dormId}`);
+    return { success: true, message: `Dormitory ${dormToDelete?.name || dormId} successfully deleted.` };
+  };
+
+  // Maintenance Admin Oversight & Audit
+  const adminAuditComplaint = (id: string, status: 'VERIFIED_OK' | 'DISCREPANCY_FLAGGED', notes: string) => {
+    setComplaints(prev => prev.map(c => 
+      c.id === id 
+        ? {
+            ...c,
+            adminVerificationStatus: status,
+            adminAuditNotes: notes,
+            status: status === 'DISCREPANCY_FLAGGED' ? 'IN_PROGRESS' : c.status
+          }
+        : c
+    ));
+    logAudit('MAINTENANCE_AUDITED', `Super Admin audited ticket ${id}: Status = ${status}. Notes: ${notes}`);
+  };
+
   // Property Management
   const addProperty = (prop: Omit<Property, 'id'>) => {
     const newProp: Property = { ...prop, id: `prop-${Date.now()}` };
@@ -706,6 +921,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         officialStudents,
         registerAndVerifyStudent,
         updateUserProfileAvatar,
+        generateStudentIdCardOnce,
         colleges,
         departments,
         batches,
@@ -728,6 +944,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addDepartment,
         updateDepartment,
         deleteDepartment,
+        addDormitory,
+        deleteDormitory,
         addStaffUser,
         updateStaffUser,
         applyForAccommodation,
@@ -735,6 +953,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         runAiAutoAllocation,
         submitComplaint,
         updateComplaintStatus,
+        adminAuditComplaint,
         addProperty,
         updatePropertyCondition,
         transferProperty

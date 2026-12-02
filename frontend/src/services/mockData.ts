@@ -17,7 +17,7 @@ export const INITIAL_COLLEGES: College[] = [
   {
     id: 'col-1',
     name: 'College of Engineering and Technology',
-    amharicName: 'ኢንጂነሪንግና ቴክኖሎጂ ኮሌጅ',
+    amharicName: 'áŠ¢áŠ•áŒ‚áŠáˆªáŠ•áŒáŠ“ á‰´áŠ­áŠ–áˆŽáŒ‚ áŠ®áˆŒáŒ…',
     code: 'ENGTECH',
     description: 'Faculty of Engineering, Computing, and Advanced Technologies',
     isActive: true
@@ -25,7 +25,7 @@ export const INITIAL_COLLEGES: College[] = [
   {
     id: 'col-2',
     name: 'College of Natural and Computational Sciences',
-    amharicName: 'የተፈጥሮና ኮምፒውቴሽናል ሳይንስ ኮሌጅ',
+    amharicName: 'á‹¨á‰°áˆáŒ¥áˆ®áŠ“ áŠ®áˆá’á‹á‰´áˆ½áŠ“áˆ áˆ³á‹­áŠ•áˆµ áŠ®áˆŒáŒ…',
     code: 'CNCS',
     description: 'Faculty of Pure and Applied Sciences',
     isActive: true
@@ -33,7 +33,7 @@ export const INITIAL_COLLEGES: College[] = [
   {
     id: 'col-3',
     name: 'College of Medicine and Health Sciences',
-    amharicName: 'የሕክምናና ጤና ሳይንስ ኮሌጅ',
+    amharicName: 'á‹¨áˆ•áŠ­áˆáŠ“áŠ“ áŒ¤áŠ“ áˆ³á‹­áŠ•áˆµ áŠ®áˆŒáŒ…',
     code: 'CMHS',
     description: 'Comprehensive Health, Clinical Medicine and Nursing School',
     isActive: true
@@ -41,7 +41,7 @@ export const INITIAL_COLLEGES: College[] = [
   {
     id: 'col-4',
     name: 'College of Business and Economics',
-    amharicName: 'ቢዝነስና ኢኮኖሚክስ ኮሌጅ',
+    amharicName: 'á‰¢á‹áŠáˆµáŠ“ áŠ¢áŠ®áŠ–áˆšáŠ­áˆµ áŠ®áˆŒáŒ…',
     code: 'CBE',
     description: 'School of Commerce, Management and Financial Studies',
     isActive: true
@@ -49,7 +49,7 @@ export const INITIAL_COLLEGES: College[] = [
   {
     id: 'col-5',
     name: 'College of Agricultural Sciences',
-    amharicName: 'የግብርና ሳይንስ ኮሌጅ',
+    amharicName: 'á‹¨áŒá‰¥áˆ­áŠ“ áˆ³á‹­áŠ•áˆµ áŠ®áˆŒáŒ…',
     code: 'AGRI',
     description: 'Faculty of Plant Sciences, Animal Production and Rural Economics',
     isActive: true
@@ -58,50 +58,51 @@ export const INITIAL_COLLEGES: College[] = [
 
 export const INITIAL_DEPARTMENTS: Department[] = [
   // Engineering
-  { id: 'dept-1', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Software Engineering', amharicName: 'ሶፍትዌር ኢንጂነሪንግ', code: 'SE', isActive: true },
-  { id: 'dept-2', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Electrical & Computer Engineering', amharicName: 'ኤሌክትሪካልና ኮምፒውተር ኢንጂነሪንግ', code: 'ECE', isActive: true },
-  { id: 'dept-3', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Mechanical Engineering', amharicName: 'ሜካኒካል ኢንጂነሪንግ', code: 'ME', isActive: true },
-  { id: 'dept-4', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Civil Engineering', amharicName: 'ሲቪል ኢንጂነሪንግ', code: 'CE', isActive: true },
+  { id: 'dept-1', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Software Engineering', amharicName: 'áˆ¶áá‰µá‹Œáˆ­ áŠ¢áŠ•áŒ‚áŠáˆªáŠ•áŒ', code: 'SE', isActive: true },
+  { id: 'dept-2', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Electrical & Computer Engineering', amharicName: 'áŠ¤áˆŒáŠ­á‰µáˆªáŠ«áˆáŠ“ áŠ®áˆá’á‹á‰°áˆ­ áŠ¢áŠ•áŒ‚áŠáˆªáŠ•áŒ', code: 'ECE', isActive: true },
+  { id: 'dept-3', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Mechanical Engineering', amharicName: 'áˆœáŠ«áŠ’áŠ«áˆ áŠ¢áŠ•áŒ‚áŠáˆªáŠ•áŒ', code: 'ME', isActive: true },
+  { id: 'dept-4', collegeId: 'col-1', collegeName: 'College of Engineering and Technology', name: 'Civil Engineering', amharicName: 'áˆ²á‰ªáˆ áŠ¢áŠ•áŒ‚áŠáˆªáŠ•áŒ', code: 'CE', isActive: true },
   
   // Natural Sciences
-  { id: 'dept-5', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Computer Science', amharicName: 'ኮምፒውተር ሳይንስ', code: 'CS', isActive: true },
-  { id: 'dept-6', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Mathematics', amharicName: 'ሒሳብ', code: 'MATH', isActive: true },
-  { id: 'dept-7', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Statistics', amharicName: 'ስታቲስቲክስ', code: 'STAT', isActive: true },
+  { id: 'dept-5', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Computer Science', amharicName: 'áŠ®áˆá’á‹á‰°áˆ­ áˆ³á‹­áŠ•áˆµ', code: 'CS', isActive: true },
+  { id: 'dept-6', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Mathematics', amharicName: 'áˆ’áˆ³á‰¥', code: 'MATH', isActive: true },
+  { id: 'dept-7', collegeId: 'col-2', collegeName: 'College of Natural and Computational Sciences', name: 'Statistics', amharicName: 'áˆµá‰³á‰²áˆµá‰²áŠ­áˆµ', code: 'STAT', isActive: true },
   
   // Medicine
-  { id: 'dept-8', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Medicine (MD)', amharicName: 'ሕክምና', code: 'MED', isActive: true },
-  { id: 'dept-9', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Public Health', amharicName: 'የሕዝብ ጤና', code: 'PH', isActive: true },
-  { id: 'dept-10', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Nursing', amharicName: 'ነርሲንግ', code: 'NURS', isActive: true },
+  { id: 'dept-8', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Medicine (MD)', amharicName: 'áˆ•áŠ­áˆáŠ“', code: 'MED', isActive: true },
+  { id: 'dept-9', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Public Health', amharicName: 'á‹¨áˆ•á‹á‰¥ áŒ¤áŠ“', code: 'PH', isActive: true },
+  { id: 'dept-10', collegeId: 'col-3', collegeName: 'College of Medicine and Health Sciences', name: 'Nursing', amharicName: 'áŠáˆ­áˆ²áŠ•áŒ', code: 'NURS', isActive: true },
   
   // Business
-  { id: 'dept-11', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Accounting and Finance', amharicName: 'አካውንቲንግና ፋይናንስ', code: 'ACC', isActive: true },
-  { id: 'dept-12', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Management', amharicName: 'ማኔጅመንት', code: 'MGMT', isActive: true },
-  { id: 'dept-13', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Economics', amharicName: 'ኢኮኖሚክስ', code: 'ECON', isActive: true },
+  { id: 'dept-11', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Accounting and Finance', amharicName: 'áŠ áŠ«á‹áŠ•á‰²áŠ•áŒáŠ“ á‹á‹­áŠ“áŠ•áˆµ', code: 'ACC', isActive: true },
+  { id: 'dept-12', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Management', amharicName: 'áˆ›áŠ”áŒ…áˆ˜áŠ•á‰µ', code: 'MGMT', isActive: true },
+  { id: 'dept-13', collegeId: 'col-4', collegeName: 'College of Business and Economics', name: 'Economics', amharicName: 'áŠ¢áŠ®áŠ–áˆšáŠ­áˆµ', code: 'ECON', isActive: true },
 
   // Agriculture
-  { id: 'dept-14', collegeId: 'col-5', collegeName: 'College of Agricultural Sciences', name: 'Plant Science', amharicName: 'ዕፅዋት ሳይንስ', code: 'PLNT', isActive: true },
-  { id: 'dept-15', collegeId: 'col-5', collegeName: 'College of Agricultural Sciences', name: 'Animal Science', amharicName: 'እንስሳት ሳይንስ', code: 'ANML', isActive: true }
+  { id: 'dept-14', collegeId: 'col-5', collegeName: 'College of Agricultural Sciences', name: 'Plant Science', amharicName: 'á‹•á…á‹‹á‰µ áˆ³á‹­áŠ•áˆµ', code: 'PLNT', isActive: true },
+  { id: 'dept-15', collegeId: 'col-5', collegeName: 'College of Agricultural Sciences', name: 'Animal Science', amharicName: 'áŠ¥áŠ•áˆµáˆ³á‰µ áˆ³á‹­áŠ•áˆµ', code: 'ANML', isActive: true }
 ];
 
 export const INITIAL_BATCHES: Batch[] = [
-  { id: 'batch-2024', name: 'Batch 2024', yearEC: '2016 E.C.', yearGC: '2024', isActive: true },
-  { id: 'batch-2023', name: 'Batch 2023', yearEC: '2015 E.C.', yearGC: '2023', isActive: true },
-  { id: 'batch-2022', name: 'Batch 2022', yearEC: '2014 E.C.', yearGC: '2022', isActive: true },
-  { id: 'batch-2021', name: 'Batch 2021', yearEC: '2013 E.C.', yearGC: '2021', isActive: true }
+  { id: 'batch-2026', name: 'Batch 2026', yearEC: '2019 E.C.', yearGC: '2026', isActive: true },
+  { id: 'batch-2025', name: 'Batch 2025', yearEC: '2018 E.C.', yearGC: '2025', isActive: true },
+  { id: 'batch-2024', name: 'Batch 2024', yearEC: '2017 E.C.', yearGC: '2024', isActive: true },
+  { id: 'batch-2023', name: 'Batch 2023', yearEC: '2016 E.C.', yearGC: '2023', isActive: true },
+  { id: 'batch-2022', name: 'Batch 2022', yearEC: '2015 E.C.', yearGC: '2022', isActive: true }
 ];
 
 export const INITIAL_SEMESTERS: Semester[] = [
-  { id: 'sem-1', name: 'Semester 1', academicYear: '2024/2025 (2017 E.C.)', isActive: true },
-  { id: 'sem-2', name: 'Semester 2', academicYear: '2024/2025 (2017 E.C.)', isActive: true }
+  { id: 'sem-1', name: 'Semester 1', academicYear: '2026/2027 (2019 E.C.)', isActive: true },
+  { id: 'sem-2', name: 'Semester 2', academicYear: '2026/2027 (2019 E.C.)', isActive: true }
 ];
 
 // Official Student Records uploaded/managed by Super Admin
 export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   {
     id: 'rec-1',
-    studentId: 'WU/2024/001',
+    studentId: 'WCU/2026/0001',
     fullName: 'Abebe Kebede Tadesse',
-    amharicName: 'አበበ ከበደ ታደሰ',
+    amharicName: 'áŠ á‰ á‰  áŠ¨á‰ á‹° á‰³á‹°áˆ°',
     collegeName: 'College of Engineering and Technology',
     departmentName: 'Software Engineering',
     batch: 'Batch 2024',
@@ -114,9 +115,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-2',
-    studentId: 'WU/2024/002',
+    studentId: 'WCU/2026/0002',
     fullName: 'Tigist Haile Mengistu',
-    amharicName: 'ትዕግስት ኃይሌ መንግስቱ',
+    amharicName: 'á‰µá‹•áŒáˆµá‰µ áŠƒá‹­áˆŒ áˆ˜áŠ•áŒáˆµá‰±',
     collegeName: 'College of Natural and Computational Sciences',
     departmentName: 'Computer Science',
     batch: 'Batch 2024',
@@ -129,9 +130,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-3',
-    studentId: 'WU/2024/003',
+    studentId: 'WCU/2026/0003',
     fullName: 'Daniel Getachew Bekele',
-    amharicName: 'ዳንኤል ጌታቸው በቀለ',
+    amharicName: 'á‹³áŠ•áŠ¤áˆ áŒŒá‰³á‰¸á‹ á‰ á‰€áˆˆ',
     collegeName: 'College of Business and Economics',
     departmentName: 'Accounting and Finance',
     batch: 'Batch 2023',
@@ -144,9 +145,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-4',
-    studentId: 'WU/2024/004',
+    studentId: 'WCU/2026/0004',
     fullName: 'Meron Alemayehu Zewde',
-    amharicName: 'ሜሮን አለማየሁ ዘውዴ',
+    amharicName: 'áˆœáˆ®áŠ• áŠ áˆˆáˆ›á‹¨áˆ á‹˜á‹á‹´',
     collegeName: 'College of Medicine and Health Sciences',
     departmentName: 'Public Health',
     batch: 'Batch 2024',
@@ -159,9 +160,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-5',
-    studentId: 'WU/2024/005',
+    studentId: 'WCU/2026/0005',
     fullName: 'Yonas Berhanu Tefera',
-    amharicName: 'ዮናስ ብርሃኑ ተፈራ',
+    amharicName: 'á‹®áŠ“áˆµ á‰¥áˆ­áˆƒáŠ‘ á‰°áˆáˆ«',
     collegeName: 'College of Engineering and Technology',
     departmentName: 'Electrical & Computer Engineering',
     batch: 'Batch 2022',
@@ -174,9 +175,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-6',
-    studentId: 'WU/2024/006',
+    studentId: 'WCU/2026/0006',
     fullName: 'Selamawit Desta Kassa',
-    amharicName: 'ሰላማዊት ደስታ ካሳ',
+    amharicName: 'áˆ°áˆ‹áˆ›á‹Šá‰µ á‹°áˆµá‰³ áŠ«áˆ³',
     collegeName: 'College of Agricultural Sciences',
     departmentName: 'Plant Science',
     batch: 'Batch 2024',
@@ -189,9 +190,9 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-7',
-    studentId: 'WU/2024/007',
+    studentId: 'WCU/2026/0007',
     fullName: 'Biruk Wolde Gidey',
-    amharicName: 'ብሩክ ወልዴ ጊደይ',
+    amharicName: 'á‰¥áˆ©áŠ­ á‹ˆáˆá‹´ áŒŠá‹°á‹­',
     collegeName: 'College of Engineering and Technology',
     departmentName: 'Civil Engineering',
     batch: 'Batch 2023',
@@ -199,8 +200,76 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
     gender: 'MALE',
     status: 'FLAGGED',
     isRegistered: false,
-    uploadedAt: '2024-10-01',
+    uploadedAt: '2026-09-10',
     notes: 'Pending verification review - name spelling mismatch'
+  },
+  {
+    id: 'rec-fresh-1',
+    studentId: 'PENDING-ID',
+    entranceId: 'ENT/2026/1001',
+    studentCategory: 'FRESHMAN',
+    fullName: 'Hanna Girma Tsegaye',
+    amharicName: 'ሃና ግርማ ፀጋዬ',
+    collegeName: 'College of Natural and Computational Sciences',
+    departmentName: 'Freshman Natural Sciences',
+    batch: 'Batch 2026',
+    semester: 'Semester 1',
+    gender: 'FEMALE',
+    status: 'VERIFIED',
+    isRegistered: false,
+    uploadedAt: '2026-10-01',
+    notes: 'Freshman student - Auto-generates WCU/2026/**** upon Entrance ID verification'
+  },
+  {
+    id: 'rec-fresh-2',
+    studentId: 'PENDING-ID',
+    entranceId: 'ENT/2026/1002',
+    studentCategory: 'FRESHMAN',
+    fullName: 'Samuel Bekele Tesfaye',
+    amharicName: 'ሳሙኤል በቀለ ተስፋዬ',
+    collegeName: 'College of Engineering and Technology',
+    departmentName: 'Freshman Pre-Engineering',
+    batch: 'Batch 2026',
+    semester: 'Semester 1',
+    gender: 'MALE',
+    status: 'VERIFIED',
+    isRegistered: false,
+    uploadedAt: '2026-10-01',
+    notes: 'Freshman student - Auto-generates WCU/2026/**** upon Entrance ID verification'
+  },
+  {
+    id: 'rec-rem-1',
+    studentId: 'PENDING-ID',
+    entranceId: 'REM/2026/2001',
+    studentCategory: 'REMEDIAL',
+    fullName: 'Bontu Tadesse Alemu',
+    amharicName: 'ቦንቱ ታደሰ አለሙ',
+    collegeName: 'College of Natural and Computational Sciences',
+    departmentName: 'Remedial Natural Sciences Program',
+    batch: 'Batch 2026',
+    semester: 'Semester 1',
+    gender: 'FEMALE',
+    status: 'VERIFIED',
+    isRegistered: false,
+    uploadedAt: '2026-10-01',
+    notes: 'Remedial student - Auto-generates WCU/2026/**** upon Entrance ID verification'
+  },
+  {
+    id: 'rec-rem-2',
+    studentId: 'PENDING-ID',
+    entranceId: 'REM/2026/2002',
+    studentCategory: 'REMEDIAL',
+    fullName: 'Dawit Hailu Lemma',
+    amharicName: 'ዳዊት ኃይሉ ለማ',
+    collegeName: 'College of Business and Economics',
+    departmentName: 'Remedial Social Sciences Program',
+    batch: 'Batch 2026',
+    semester: 'Semester 1',
+    gender: 'MALE',
+    status: 'VERIFIED',
+    isRegistered: false,
+    uploadedAt: '2026-10-01',
+    notes: 'Remedial student - Auto-generates WCU/2026/**** upon Entrance ID verification'
   }
 ];
 
@@ -209,7 +278,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-admin',
     name: 'Dr. Habtamu Belay',
-    amharicName: 'ዶ/ር ሀብታሙ በላይ',
+    amharicName: 'á‹¶/áˆ­ áˆ€á‰¥á‰³áˆ™ á‰ áˆ‹á‹­',
     email: 'admin@wachemo.edu.et',
     studentId: 'ADMIN-001',
     password: 'password123',
@@ -221,9 +290,9 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-student',
     name: 'Abebe Kebede Tadesse',
-    amharicName: 'አበበ ከበደ ታደሰ',
+    amharicName: 'áŠ á‰ á‰  áŠ¨á‰ á‹° á‰³á‹°áˆ°',
     email: 'abebe.wu@wachemo.edu.et',
-    studentId: 'WU/2024/001',
+    studentId: 'WCU/2026/0001',
     password: 'password123',
     role: 'STUDENT',
     collegeId: 'col-1',
@@ -238,7 +307,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-dorm-mgr',
     name: 'Proctor Tariku Mengistu',
-    amharicName: 'ፕሮክተር ታሪኩ መንግስቱ',
+    amharicName: 'á•áˆ®áŠ­á‰°áˆ­ á‰³áˆªáŠ© áˆ˜áŠ•áŒáˆµá‰±',
     email: 'dorm.mgr@wachemo.edu.et',
     studentId: 'STAFF-DORM-01',
     password: 'password123',
@@ -252,7 +321,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-accom-off',
     name: 'W/ro Genet Assefa',
-    amharicName: 'ወ/ሮ ገነት አሰፋ',
+    amharicName: 'á‹ˆ/áˆ® áŒˆáŠá‰µ áŠ áˆ°á‹',
     email: 'accommodation@wachemo.edu.et',
     studentId: 'STAFF-ACCOM-01',
     password: 'password123',
@@ -265,7 +334,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-prop-mgr',
     name: 'Ato Solomon Tesfaye',
-    amharicName: 'አቶ ሰለሞን ተስፋዬ',
+    amharicName: 'áŠ á‰¶ áˆ°áˆˆáˆžáŠ• á‰°áˆµá‹á‹¬',
     email: 'property@wachemo.edu.et',
     studentId: 'STAFF-PROP-01',
     password: 'password123',
@@ -278,7 +347,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-maint-staff',
     name: 'Engineer Dawit Girma',
-    amharicName: 'ኢንጂነር ዳዊት ግርማ',
+    amharicName: 'áŠ¢áŠ•áŒ‚áŠáˆ­ á‹³á‹Šá‰µ áŒáˆ­áˆ›',
     email: 'maintenance@wachemo.edu.et',
     studentId: 'STAFF-MAINT-01',
     password: 'password123',
@@ -295,7 +364,7 @@ export const INITIAL_DORMITORIES: Dormitory[] = [
   {
     id: 'dorm-1',
     name: 'Block 45 - Tewodros Hall (Men)',
-    amharicName: 'ብሎክ 45 - ቴዎድሮስ አዳራሽ (ወንድ)',
+    amharicName: 'á‰¥áˆŽáŠ­ 45 - á‰´á‹Žá‹µáˆ®áˆµ áŠ á‹³áˆ«áˆ½ (á‹ˆáŠ•á‹µ)',
     blockNumber: 'Block 45',
     genderType: 'MALE',
     totalFloors: 4,
@@ -310,7 +379,7 @@ export const INITIAL_DORMITORIES: Dormitory[] = [
   {
     id: 'dorm-2',
     name: 'Block 46 - Taytu Hall (Women)',
-    amharicName: 'ብሎክ 46 - ጣይቱ አዳራሽ (ሴት)',
+    amharicName: 'á‰¥áˆŽáŠ­ 46 - áŒ£á‹­á‰± áŠ á‹³áˆ«áˆ½ (áˆ´á‰µ)',
     blockNumber: 'Block 46',
     genderType: 'FEMALE',
     totalFloors: 4,
@@ -325,7 +394,7 @@ export const INITIAL_DORMITORIES: Dormitory[] = [
   {
     id: 'dorm-3',
     name: 'Block 47 - Postgraduate & Special Needs Block',
-    amharicName: 'ብሎክ 47 - ድኅረ ምረቃና ልዩ ፍላጎት ብሎክ',
+    amharicName: 'á‰¥áˆŽáŠ­ 47 - á‹µáŠ…áˆ¨ áˆáˆ¨á‰ƒáŠ“ áˆá‹© ááˆ‹áŒŽá‰µ á‰¥áˆŽáŠ­',
     blockNumber: 'Block 47',
     genderType: 'MIXED',
     totalFloors: 3,
@@ -352,10 +421,10 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'FULL',
     beds: [
-      { id: 'b-101-1', roomId: 'room-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WU/2024/001', studentName: 'Abebe Kebede Tadesse', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-2', roomId: 'room-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WU/2024/011', studentName: 'Chala Demissie', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-3', roomId: 'room-101', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WU/2024/012', studentName: 'Kidus Yohannes', studentDepartment: 'Computer Science', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-4', roomId: 'room-101', bedNumber: 'Bed 4 (Upper)', status: 'OCCUPIED', studentId: 'WU/2024/013', studentName: 'Henok Tilahun', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' }
+      { id: 'b-101-1', roomId: 'room-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0001', studentName: 'Abebe Kebede Tadesse', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-2', roomId: 'room-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0011', studentName: 'Chala Demissie', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-3', roomId: 'room-101', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0012', studentName: 'Kidus Yohannes', studentDepartment: 'Computer Science', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-4', roomId: 'room-101', bedNumber: 'Bed 4 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0013', studentName: 'Henok Tilahun', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' }
     ]
   },
   {
@@ -369,9 +438,9 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'ACCESSIBLE',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-102-1', roomId: 'room-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WU/2024/020', studentName: 'Samuel Alemu', studentDepartment: 'Civil Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
+      { id: 'b-102-1', roomId: 'room-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0020', studentName: 'Samuel Alemu', studentDepartment: 'Civil Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
       { id: 'b-102-2', roomId: 'room-102', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
-      { id: 'b-102-3', roomId: 'room-102', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WU/2024/021', studentName: 'Mulugeta Kassa', studentDepartment: 'Mechanical Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
+      { id: 'b-102-3', roomId: 'room-102', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0021', studentName: 'Mulugeta Kassa', studentDepartment: 'Mechanical Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
       { id: 'b-102-4', roomId: 'room-102', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
   },
@@ -386,7 +455,7 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-103-1', roomId: 'room-103', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WU/2024/030', studentName: 'Binyam Fikre', studentDepartment: 'Electrical & Computer Engineering', studentBatch: '2024' },
+      { id: 'b-103-1', roomId: 'room-103', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0030', studentName: 'Binyam Fikre', studentDepartment: 'Electrical & Computer Engineering', studentBatch: '2024' },
       { id: 'b-103-2', roomId: 'room-103', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
       { id: 'b-103-3', roomId: 'room-103', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
       { id: 'b-103-4', roomId: 'room-103', bedNumber: 'Bed 4 (Upper)', status: 'MAINTENANCE' }
@@ -403,9 +472,9 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-201-1', roomId: 'room-201', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WU/2023/110', studentName: 'Nigus Haile', studentDepartment: 'Economics', studentBatch: '2023' },
-      { id: 'b-201-2', roomId: 'room-201', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WU/2023/111', studentName: 'Eyob Solomon', studentDepartment: 'Management', studentBatch: '2023' },
-      { id: 'b-201-3', roomId: 'room-201', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WU/2023/112', studentName: 'Natnael Girma', studentDepartment: 'Economics', studentBatch: '2023' },
+      { id: 'b-201-1', roomId: 'room-201', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2025/0110', studentName: 'Nigus Haile', studentDepartment: 'Economics', studentBatch: '2023' },
+      { id: 'b-201-2', roomId: 'room-201', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2025/0111', studentName: 'Eyob Solomon', studentDepartment: 'Management', studentBatch: '2023' },
+      { id: 'b-201-3', roomId: 'room-201', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2025/0112', studentName: 'Natnael Girma', studentDepartment: 'Economics', studentBatch: '2023' },
       { id: 'b-201-4', roomId: 'room-201', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
   }
@@ -414,9 +483,9 @@ export const INITIAL_ROOMS: Room[] = [
 export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   {
     id: 'app-1',
-    studentId: 'WU/2024/001',
+    studentId: 'WCU/2026/0001',
     studentName: 'Abebe Kebede Tadesse',
-    studentIdNumber: 'WU/2024/001',
+    studentIdNumber: 'WCU/2026/0001',
     gender: 'MALE',
     college: 'College of Engineering and Technology',
     department: 'Software Engineering',
@@ -441,9 +510,9 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   },
   {
     id: 'app-2',
-    studentId: 'WU/2024/003',
+    studentId: 'WCU/2026/0003',
     studentName: 'Daniel Getachew Bekele',
-    studentIdNumber: 'WU/2024/003',
+    studentIdNumber: 'WCU/2026/0003',
     gender: 'MALE',
     college: 'College of Business and Economics',
     department: 'Accounting and Finance',
@@ -465,9 +534,9 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   },
   {
     id: 'app-3',
-    studentId: 'WU/2024/005',
+    studentId: 'WCU/2026/0005',
     studentName: 'Yonas Berhanu Tefera',
-    studentIdNumber: 'WU/2024/005',
+    studentIdNumber: 'WCU/2026/0005',
     gender: 'MALE',
     college: 'College of Engineering and Technology',
     department: 'Electrical & Computer Engineering',
@@ -516,7 +585,7 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2023-08-15',
     condition: 'GOOD',
     serialNumber: 'SN-MAT-1011',
-    assignedTo: 'Abebe Kebede (WU/2024/001)'
+    assignedTo: 'Abebe Kebede (WCU/2026/0001)'
   },
   {
     id: 'prop-3',
@@ -576,7 +645,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-1',
     ticketNumber: 'WU-MNT-2024-001',
-    studentId: 'WU/2024/001',
+    studentId: 'WCU/2026/0001',
     studentName: 'Abebe Kebede Tadesse',
     studentPhone: '+251 922 123456',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -594,7 +663,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-2',
     ticketNumber: 'WU-MNT-2024-002',
-    studentId: 'WU/2024/030',
+    studentId: 'WCU/2026/0030',
     studentName: 'Binyam Fikre',
     studentPhone: '+251 911 556677',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -610,7 +679,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-3',
     ticketNumber: 'WU-MNT-2024-003',
-    studentId: 'WU/2024/020',
+    studentId: 'WCU/2026/0020',
     studentName: 'Samuel Alemu',
     studentPhone: '+251 944 332211',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -655,7 +724,7 @@ export const INITIAL_AUDIT_LOGS: SystemAuditLog[] = [
     userName: 'Proctor Tariku Mengistu',
     userRole: 'DORMITORY_MANAGER',
     action: 'STUDENT_CHECK_IN',
-    details: 'Completed physical key issuance and bed check-in verification for student WU/2024/001.',
+    details: 'Completed physical key issuance and bed check-in verification for student WCU/2026/0001.',
     ipAddress: '10.240.16.89'
   }
 ];

@@ -1,0 +1,154 @@
+{
+  "system": {
+    "name": "Wachemo University AI Smart Campus Assistant",
+    "amharicName": "የዋቸሞ ዩኒቨርሲቲ ኤአይ ስማርት ካምፓስ ረዳት",
+    "version": "2.4.0",
+    "academicYear": "2026/27 (2019 ዓ.ም)",
+    "location": "Hosanna, Central Ethiopia (ሆሳዕና፣ ማዕከላዊ ኢትዮጵያ)",
+    "studentIdFormat": "WCU/batch/****",
+    "curfewTime": "9:30 PM (ምሽት 3:30)",
+    "emergencyContact": "+251 46 555 2024",
+    "registrarEmail": "registrar@wachemo.edu.et"
+  },
+  "quickSuggestions": [
+    {
+      "id": "sug-id",
+      "labelEn": "🆔 Student ID Format (WCU/2026/****)",
+      "labelAm": "🆔 የመታወቂያ ቅርጽ (WCU/2026/****)",
+      "queryEn": "What is the official student ID format?",
+      "queryAm": "ይፋዊ የተማሪ መታወቂያ ቅርጽ ምን ይመስላል?"
+    },
+    {
+      "id": "sug-reg",
+      "labelEn": "🎓 Academic Year 2026/27 Registration",
+      "labelAm": "🎓 የ 2026/27 (2019 ዓ.ም) ምዝገባ",
+      "queryEn": "How do I register for Academic Year 2026/27?",
+      "queryAm": "ለ 2026/27 የትምህርት ዘመን እንዴት እመዘገባለሁ?"
+    },
+    {
+      "id": "sug-dorm",
+      "labelEn": "🏢 AI Dorm Placement Rules",
+      "labelAm": "🏢 የዶርም ኤአይ ምደባ ደንቦች",
+      "queryEn": "How does the AI room allocation algorithm work?",
+      "queryAm": "የዶርም አልጋ ምደባ በአይ (AI) እንዴት ይሰራል?"
+    },
+    {
+      "id": "sug-curfew",
+      "labelEn": "⏰ Curfew & Gate Pass Rules (9:30 PM)",
+      "labelAm": "⏰ የበር መግቢያ ሰዓትና ደንቦች (ምሽት 3:30)",
+      "queryEn": "What are the dorm curfew hours and gate pass rules?",
+      "queryAm": "የዶርም መግቢያ ሰዓትና የበር ደንብ ስንት ነው?"
+    },
+    {
+      "id": "sug-maint",
+      "labelEn": "🔧 Maintenance Complaints Desk",
+      "labelAm": "🔧 የጥገናና የብልሽት ሪፖርት",
+      "queryEn": "How do I report a broken facility or plumbing issue?",
+      "queryAm": "የውሃ፣ የመብራት ወይም የበር ብልሽት እንዴት ሪፖርት አደርጋለሁ?"
+    },
+    {
+      "id": "sug-login",
+      "labelEn": "🔐 Portal Sign In Credentials",
+      "labelAm": "🔐 ወደ ሲስተሙ የመግቢያ መረጃ",
+      "queryEn": "How do I sign in to my portal?",
+      "queryAm": "ወደ ፖርታል እንዴት እገባለሁ?"
+    }
+  ],
+  "intents": [
+    {
+      "id": "intent_student_id",
+      "keywords": [
+        "id", "format", "student id", "wcu", "batch", "id number", "id format",
+        "መታወቂያ", "ቅርጽ", "የተማሪ መታወቂያ", "ቅርፅ", "ቁጥር"
+      ],
+      "responseEn": "Official Wachemo University Student ID format is strictly: WCU/batch/**** (e.g. WCU/2026/0001, WCU/2026/0002). The batch component matches your official entry year (e.g., 2026). When registering or logging into your portal, you must always provide this exact WCU format to ensure automated verification against the registrar roster.",
+      "responseAm": "ይፋዊ የዋቸሞ ዩኒቨርሲቲ የተማሪ መታወቂያ ቅርጽ፡ WCU/batch/**** (ለምሳሌ፡ WCU/2026/0001፣ WCU/2026/0002) መሆን አለበት:: ባች የገቡበትን ዓመት (2026 ወይም 2019 ዓ.ም) ይወክላል:: ለመመዝገብም ሆነ ወደ ሲስተሙ ለመግባት ይህንን ትክክለኛ ቅርጽ መጠቀም የግድ ነው::",
+      "action": "REGISTER"
+    },
+    {
+      "id": "intent_registration",
+      "keywords": [
+        "register", "registration", "apply", "admission", "sign up", "new student", "enroll", "intake",
+        "ምዝገባ", "ተመዝገብ", "ማመልከቻ", "አዲስ ተማሪ", "መመዝገብ", "መግቢያ"
+      ],
+      "responseEn": "Registration for Academic Year 2026/27 (2019 E.C.) is open! Mandatory requirements: (1) Official Student ID in format WCU/2026/****, (2) Full legal name, (3) College & Department matching university records, (4) Personal ID photo upload (strictly required to view profile), and (5) Secure password. Verification against the official registrar roster is instant.",
+      "responseAm": "ለ 2026/27 (2019 ዓ.ም) የትምህርት ዘመን ምዝገባ ገቢር ነው! የሚያስፈልጉ መስፈርቶች፡ (1) ይፋዊ የተማሪ መታወቂያ በ WCU/2026/**** ቅርጽ፣ (2) ሙሉ ስም፣ (3) ኮሌጅና ዲፓርትመንት፣ (4) የተማሪ መታወቂያ ፎቶ መስቀል (ፕሮፋይል ለማየት ግዴታ ነው)፣ እና (5) የይለፍ ቃል:: መረጃዎ ወዲያውኑ ከሬጅስትራር ይረጋገጣል::",
+      "action": "REGISTER"
+    },
+    {
+      "id": "intent_login_auth",
+      "keywords": [
+        "login", "sign in", "portal", "account", "access", "password", "credentials", "authenticate",
+        "ግባ", "መግቢያ", "መለያ", "ይለፍ ቃል", "ፖርታል", "አካውንት"
+      ],
+      "responseEn": "To access the Wachemo University Portal, enter: (1) Students: Your official Student ID (e.g. WCU/2026/0001) + your password, (2) Staff & Administrators: Your official institutional email (e.g. admin@wachemo.edu.et) + staff password. Role-based routing automatically directs you to Super Admin, Proctor, Accommodation Officer, Property Manager, Maintenance Staff, or Student Dashboard.",
+      "responseAm": "ወደ ዋቸሞ ዩኒቨርሲቲ ፖርታል ለመግባት፡ (1) ተማሪዎች፡ ይፋዊ የተማሪ መታወቂያ (ለምሳሌ፡ WCU/2026/0001) እና የይለፍ ቃል፣ (2) ሰራተኞችና አስተዳዳሪዎች፡ ይፋዊ ሰራተኛ ኢሜይል (ለምሳሌ፡ admin@wachemo.edu.et) ይጠቀሙ:: ሲስተሙ በስልጣን እርከንዎ መሰረት በቀጥታ ወደ ተገቢው ዳሽቦርድ ይመራዎታል::",
+      "action": "LOGIN"
+    },
+    {
+      "id": "intent_dorm_allocation",
+      "keywords": [
+        "dorm", "dormitory", "room", "bed", "housing", "placement", "allocate", "block", "hostel", "hall",
+        "ዶርም", "ክፍል", "አልጋ", "ማደሪያ", "ምደባ", "ብሎክ", "ህንፃ"
+      ],
+      "responseEn": "University Dormitory Allocation is managed by an automated AI Smart Placement Engine. Rules applied: (1) Strict gender segregation: Block 45 (Tewodros Hall - Men) & Block 46 (Queen Eleni Hall - Women), (2) 100% priority for medical & mobility accessibility assigning ground floor accessible rooms, (3) 95% cohort unity grouping students from the same academic batch, and (4) 85% department proximity matching peers for shared study.",
+      "responseAm": "የተማሪዎች ዶርም ምደባ በአይ (AI) ስማርት ሞተር ይሰራል:: የተቀመጡት መመዘኛዎች፡ (1) የፆታ ህንጻ መለያየት፡ ብሎክ 45 (ቴዎድሮስ ሆል - ወንዶች) እና ብሎክ 46 (እሌኒ ሆል - ሴቶች)፣ (2) ለጤናና አካል ተደራሽነት 100% ምድር ፎቅ ቅድሚያ፣ (3) ለተመሳሳይ ባች 95% አንድነት፣ እና (4) ለጥናት አጋዥነት 85% ተመሳሳይ ዲፓርትመንት ተማሪዎችን ማጣመር ናቸው::",
+      "action": "LOGIN"
+    },
+    {
+      "id": "intent_curfew_security",
+      "keywords": [
+        "curfew", "gate", "time", "closing", "security", "qr", "pass", "night", "hours",
+        "ሰዓት", "በር", "መግቢያ ሰዓት", "ጥበቃ", "ኪውአር", "ፈቃድ", "ምሽት"
+      ],
+      "responseEn": "Dormitory curfew is strictly 9:30 PM (3:30 local evening time) every night. Gates are monitored by residential security and proctors. Students access buildings by presenting their official Digital QR Gate Pass from the Student Portal. Proctors use real-time camera-enabled gate verification to scan student passes and record entries.",
+      "responseAm": "የዶርሞች መግቢያ በር በየቀኑ ምሽት 3:30 (9:30 PM) በጥብቅ ይዘጋል:: በሮች በጥበቃና በፕሮክተሮች ቁጥጥር ስር ናቸው:: ተማሪዎች ከፖርታላቸው ያገኙትን ዲጂታል የQR ኮድ በር ላይ ያሳያሉ:: ፕሮክተሮች በቀጥታ ካሜራ ቃኝተው የተማሪውን ፎቶና ክፍል በማረጋገጥ መግቢያ ይመዘግባሉ::",
+      "action": null
+    },
+    {
+      "id": "intent_maintenance_complaints",
+      "keywords": [
+        "maintenance", "repair", "broken", "plumbing", "water", "electricity", "light", "door", "window", "toilet", "leak", "damage",
+        "ጥገና", "ብልሽት", "ውሃ", "መብራት", "በር", "መስኮት", "ቧንቧ", "መጸዳጃ", "ችግር", "የተበላሸ"
+      ],
+      "responseEn": "To report physical defects or residential damage: Open your Student Portal -> Navigate to 'Maintenance Complaints' -> Select category (Water/Plumbing, Electricity, Doors/Windows, Furniture, Sanitation) -> Describe issue and attach an optional defect photo. Campus facility engineering teams respond to emergency hazards within 24 hours. The Super Admin conducts bilateral audits comparing student reports against technician fix logs.",
+      "responseAm": "የመኖሪያ ብልሽቶችን ሪፖርት ለማድረግ፡ ወደ ተማሪ ፖርታል ይግቡ -> 'የጥገና ቅሬታ ዴስክ' ይክፈቱ -> የምድብ ዓይነት (ውሃ/ቧንቧ፣ መብራት፣ በር/መስኮት፣ እቃዎች፣ መጸዳጃ) ይምረጡ -> ማብራሪያና የብልሽቱን ፎቶ ያያይዙ:: አስቸኳይ አደጋዎች በ 24 ሰዓት ውስጥ በቴክኒሻን ይታያሉ:: አስተዳዳሪው የተማሪውን ሪፖርትና የቴክኒሻኑን ማስታወሻ ያረጋግጣል::",
+      "action": "LOGIN"
+    },
+    {
+      "id": "intent_property_assets",
+      "keywords": [
+        "property", "asset", "inventory", "furniture", "desk", "chair", "equipment", "transfer", "serial",
+        "ንብረት", "ቋሚ ንብረት", "እቃ", "ጠረጴዛ", "ወንበር", "ዝውውር", "ቁጥጥር"
+      ],
+      "responseEn": "University Fixed Asset Management tracks all institutional furnishings, IT laboratory gear, and residential furniture using standardized codes (e.g. WCU-PROP-2026-***). The Property Manager records asset conditions (Excellent, Good, Needs Repair, Damaged, Missing) and tracks room-to-room asset transfers across all campus blocks.",
+      "responseAm": "የዩኒቨርሲቲው ቋሚ ንብረት አስተዳደር የዶርም እቃዎችን፣ የላቦራቶሪ ቁሳቁሶችንና የቢሮ እቃዎችን በይፋዊ ኮድ (ለምሳሌ፡ WCU-PROP-2026-***) ይቆጣጠራል:: የንብረት አስተዳዳሪው የእቃዎችን ሁኔታ (ጥሩ፣ ጥገና የሚሻ፣ የተበላሸ፣ የጠፋ) እና ከክፍል ክፍል የሚደረግ ዝውውርን ይመዘግባል::",
+      "action": null
+    },
+    {
+      "id": "intent_location_campus",
+      "keywords": [
+        "location", "where", "hosanna", "address", "phone", "contact", "campus", "city",
+        "የት", "አድራሻ", "ሆሳዕና", "ስልክ", "መገኛ", "ግቢ"
+      ],
+      "responseEn": "Wachemo University is located in Hosanna, Central Ethiopia. It is one of Ethiopia's premier higher education institutions serving over 20,000 students across multiple specialized colleges. Campus Help Desk & Security Office: +251 46 555 2024.",
+      "responseAm": "ዋቸሞ ዩኒቨርሲቲ በማዕከላዊ ኢትዮጵያ፣ በሆሳዕና ከተማ ይገኛል:: ከ 20,000 በላይ ተማሪዎችን በተለያዩ ኮሌጆችና ዲፓርትመንቶች የሚያስተምር ቀዳሚ የከፍተኛ ትምህርት ተቋም ነው:: የካምፓስ መረጃና የአደጋ ስልክ፡ +251 46 555 2024 ነው::",
+      "action": null
+    },
+    {
+      "id": "intent_academic_year",
+      "keywords": [
+        "academic year", "year", "calendar", "semester", "2026", "2027", "2019",
+        "የትምህርት ዘመን", "አካዳሚክ ዓመት", "ዓመት", "ሴሚስተር", "ቀን"
+      ],
+      "responseEn": "Current Academic Year: 2026/27 (Ethiopian Calendar: 2019 ዓ.ም). Admissions, room placements, and registrar rosters are structured around Batch 2026 Semester 1 and continuing cohorts.",
+      "responseAm": "የአሁኑ የትምህርት ዘመን፡ 2026/27 (በኢትዮጵያ አቆጣጠር 2019 ዓ.ም) ነው:: የተማሪዎች ምዝገባ፣ የዶርም ምደባ እና ይፋዊ መዝገቦች ለባች 2026 ሴሚስተር 1 እና ለቀጣይ ባቾች የተዘጋጁ ናቸው::",
+      "action": null
+    }
+  ],
+  "defaultResponse": {
+    "responseEn": "I am the Wachemo University AI Campus Assistant. You can ask me about: (1) Student registration & ID format WCU/batch/****, (2) Dormitory AI allocation rules, (3) Curfew hours (9:30 PM), (4) Maintenance complaint ticketing, (5) Portal sign in credentials, or (6) Campus property inventory. How can I assist you further?",
+    "responseAm": "እኔ የዋቸሞ ዩኒቨርሲቲ ኤአይ (AI) ካምፓስ ረዳት ነኝ:: ስለ (1) የተማሪ ምዝገባና መታወቂያ ቅርጽ WCU/batch/****፣ (2) የዶርም ኤአይ ምደባ ደንቦች፣ (3) የበር መግቢያ ሰዓት (ምሽት 3:30)፣ (4) የጥገና ቅሬታ አቀራረብ፣ (5) ወደ ፖርታል መግቢያ፣ ወይም (6) የቋሚ ንብረት ቁጥጥር መጠየቅ ይችላሉ:: በምን ላግዝዎት?",
+    "action": "REGISTER"
+  }
+}

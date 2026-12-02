@@ -75,20 +75,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
           <span>{language === 'am' ? 'ወደ ዋናው ገጽ ይመለሱ' : 'Back to Home'}</span>
         </button>
 
-        {/* Login Card with Smooth Sky/Cyan Theme */}
-        <div className="rounded-3xl p-6 sm:p-8 backdrop-blur-xl transition-all duration-300
-          /* Light Mode: Smooth Sky Blue */
-          bg-white/95 border-2 border-sky-400 shadow-2xl shadow-sky-950/20
-          /* Dark Mode: Deep Navy */
-          dark:bg-slate-900/90 dark:border-cyan-500/60 dark:shadow-cyan-950/50"
+        {/* Login Card with Pure Light Blue Theme */}
+        <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 backdrop-blur-xl transition-all duration-300
+          /* Light Mode: Pure Light Sky Blue */
+          bg-gradient-to-br from-sky-50/95 via-white/95 to-sky-100/90 border-2 border-sky-400 shadow-2xl shadow-sky-950/20
+          /* Dark Mode: Deep Sky Navy */
+          dark:from-[#061229]/95 dark:via-[#0A1936]/95 dark:to-[#071636]/95 dark:border-sky-400/60 dark:shadow-sky-950/60"
         >
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
           {/* Card Header */}
           <div className="text-center mb-6">
-            <div className="inline-flex p-1.5 rounded-full bg-sky-50 dark:bg-cyan-950/60 border-2 border-sky-400 dark:border-cyan-400 mb-3 shadow-md">
+            <div className="inline-flex p-1.5 rounded-full bg-sky-100 dark:bg-sky-950/70 border-2 border-sky-400 mb-3 shadow-lg shadow-sky-400/20">
               <img 
                 src="/assets/images/wachemo_logo.jpg" 
                 alt="Wachemo Logo" 
-                className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover"
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover bg-white"
               />
             </div>
 
@@ -127,7 +128,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. WU/2024/001 or admin@wachemo.edu.et"
+                  placeholder="e.g. WCU/2026/0001 or admin@wachemo.edu.et"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 font-medium transition"
                   required
                 />
@@ -160,7 +161,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
 
             <button
               type="submit"
-              className="w-full py-3 px-4 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white font-extrabold rounded-xl shadow-lg shadow-cyan-900/25 text-sm flex items-center justify-center space-x-2 transition-all duration-200 cursor-pointer hover:scale-[1.01]"
+              className="w-full py-3 px-4 bg-gradient-to-r from-sky-500 via-sky-600 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold rounded-xl shadow-lg shadow-sky-500/30 text-sm flex items-center justify-center space-x-2 transition-all duration-200 cursor-pointer hover:scale-[1.01]"
             >
               <span>{language === 'am' ? 'ወደ ሲስተሙ ግባ' : 'Sign In to Portal'}</span>
               <ArrowRight className="w-4 h-4" />
@@ -173,7 +174,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
               {language === 'am' ? 'አዲስ ተማሪ ነዎት?' : "Don't have an account yet?"}{' '}
               <button
                 onClick={onGoToRegister}
-                className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                className="font-bold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
               >
                 {language === 'am' ? 'የተማሪ ምዝገባ' : 'Register Here'}
               </button>
@@ -219,7 +220,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
                 },
                 { 
                   label: language === 'am' ? 'ተማሪ (አበበ ከበደ)' : 'Student (Abebe Kebede)', 
-                  id: 'WU/2024/001', 
+                  id: 'WCU/2026/0001', 
                   roleColor: 'text-cyan-600 dark:text-cyan-400' 
                 },
                 { 

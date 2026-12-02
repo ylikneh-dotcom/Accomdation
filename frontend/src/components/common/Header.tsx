@@ -35,7 +35,8 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#060D1E]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200">
+    <header className="sticky top-0 z-50 bg-sky-50/95 dark:bg-[#060D1E]/95 backdrop-blur-md border-b-2 border-sky-200 dark:border-sky-500/30 shadow-sm transition-colors duration-200 relative">
+      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
       {/* Single Sleek Navbar Row */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
         
@@ -45,11 +46,13 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
           className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer group select-none min-w-0"
           title={language === 'am' ? 'ወደ ዋናው ገጽ ይመለሱ' : 'Return to Home'}
         >
-          <img 
-            src="/assets/images/wachemo_logo.jpg" 
-            alt="Wachemo University Logo" 
-            className="w-10 h-10 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-cyan-600 dark:border-cyan-400 shadow-md group-hover:scale-105 transition duration-200 shrink-0"
-          />
+          <div className="p-0.5 rounded-full bg-sky-100 dark:bg-sky-950 border-2 border-sky-400 shadow-md shrink-0 group-hover:scale-105 transition duration-200">
+            <img 
+              src="/assets/images/wachemo_logo.jpg" 
+              alt="Wachemo University Logo" 
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
+            />
+          </div>
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight truncate">
               {language === 'am' ? 'ዋቸሞ ዩኒቨርሲቲ' : 'Wachemo University'}

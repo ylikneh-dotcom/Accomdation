@@ -23,7 +23,10 @@ import {
   Image as ImageIcon, 
   FileCheck, 
   Search,
-  Check
+  Check,
+  Eye,
+  X,
+  Maximize2
 } from 'lucide-react';
 
 export const MaintenanceDashboard: React.FC = () => {
@@ -34,6 +37,7 @@ export const MaintenanceDashboard: React.FC = () => {
   const [selectedTicket, setSelectedTicket] = useState<MaintenanceComplaint | null>(null);
   const [completionNotes, setCompletionNotes] = useState('');
   const [actionMsg, setActionMsg] = useState('');
+  const [previewModalImg, setPreviewModalImg] = useState<string | null>(null);
 
   const filteredTickets = complaints.filter(c => {
     if (activeFilter === 'ALL') return true;
@@ -120,25 +124,26 @@ export const MaintenanceDashboard: React.FC = () => {
       activeTab={activeFilter}
       onTabChange={(tab) => setActiveFilter(tab as any)}
       taskLists={maintenanceTaskLists}
-      bannerImage="/assets/images/dormitory_blocks.jpg"
+      bannerImage="/assets/images/campus_library.jpg"
     >
       <div className="space-y-6 animate-in fade-in">
       {/* Top Banner */}
-      <div className="rounded-2xl border border-orange-200 dark:border-orange-500/30 bg-gradient-to-r from-orange-50 via-white to-orange-50 dark:from-slate-900 dark:via-[#261508] dark:to-slate-900 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-3xl border-2 border-sky-300/90 dark:border-sky-500/40 bg-gradient-to-r from-sky-50 via-white to-sky-100/80 dark:from-[#071129] dark:via-[#0D1E42] dark:to-[#071636] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
         <div className="flex items-center space-x-4">
-          <div className="p-3.5 bg-orange-100 dark:bg-orange-950 border border-orange-300 dark:border-orange-500/40 rounded-2xl text-orange-700 dark:text-orange-400">
+          <div className="p-3.5 bg-gradient-to-br from-sky-500 to-blue-600 rounded-2xl text-white shadow-lg shadow-sky-500/25">
             <Wrench className="w-8 h-8" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                 {language === 'am' ? 'የጥገናና ፋሲሊቲ ኢንጂነሪንግ ክፍል' : 'Dormitory Maintenance & Work Orders Desk'}
               </h2>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-500/30">
-                {language === 'am' ? 'የሜዳ ኦፕሬሽን' : 'FIELD OPERATIONS'}
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40">
+                ⚡ {language === 'am' ? 'የሜዳ ኦፕሬሽን' : 'FIELD OPERATIONS'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-medium">
               {language === 'am'
                 ? 'ገቢር የጥገና ትዕዛዞች፣ በአይ የተደረጉ የደረጃ ምደባዎች እና የማጠናቀቂያ ሪፖርቶች በሁሉም ዶርሞች ውስጥ::'
                 : 'Active repair tickets, AI severity categorization, and completion logs across student residential blocks.'}
@@ -148,21 +153,21 @@ export const MaintenanceDashboard: React.FC = () => {
 
         {/* Counters */}
         <div className="flex items-center space-x-3">
-          <div className="px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/70 border border-red-200 dark:border-red-500/40 text-center">
-            <div className="text-[10px] text-red-700 dark:text-red-300 uppercase font-mono">
+          <div className="px-4 py-2.5 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/80 dark:from-sky-950/80 dark:to-slate-900 border-2 border-sky-200 dark:border-sky-500/40 text-center shadow-sm">
+            <div className="text-[10px] text-sky-700 dark:text-sky-300 uppercase font-mono font-bold">
               {language === 'am' ? 'አስቸኳይ አደጋ' : 'Urgent Hazard'}
             </div>
-            <div className="text-lg font-bold text-red-600 dark:text-red-400 flex items-center justify-center space-x-1">
-              <Flame className="w-4 h-4 text-red-500 animate-pulse" />
+            <div className="text-xl font-black text-sky-700 dark:text-sky-300 flex items-center justify-center space-x-1">
+              <Flame className="w-4 h-4 text-sky-500 animate-pulse" />
               <span>{urgentCount}</span>
             </div>
           </div>
 
-          <div className="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-500/40 text-center">
-            <div className="text-[10px] text-blue-700 dark:text-blue-300 uppercase font-mono">
+          <div className="px-4 py-2.5 rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 dark:from-blue-950/80 dark:to-slate-900 border-2 border-sky-200 dark:border-sky-500/40 text-center shadow-sm">
+            <div className="text-[10px] text-sky-700 dark:text-sky-300 uppercase font-mono font-bold">
               {language === 'am' ? 'በሂደት ላይ' : 'In Progress'}
             </div>
-            <div className="text-lg font-bold text-blue-600 dark:text-blue-400">{inProgressCount}</div>
+            <div className="text-xl font-black text-sky-600 dark:text-sky-400">{inProgressCount}</div>
           </div>
         </div>
       </div>
@@ -179,12 +184,9 @@ export const MaintenanceDashboard: React.FC = () => {
         {filteredTickets.map(ticket => (
           <div 
             key={ticket.id}
-            className={`p-5 rounded-2xl border transition-all flex flex-col justify-between ${
-              ticket.priority === 'URGENT' && ticket.status !== 'COMPLETED'
-                ? 'bg-red-50/40 dark:bg-slate-900/90 border-red-300 dark:border-red-500/50 shadow-sm'
-                : 'bg-white dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-            }`}
+            className="p-5 rounded-2xl border-2 transition-all flex flex-col justify-between relative overflow-hidden bg-white dark:bg-slate-900/90 border-sky-200/90 dark:border-sky-500/30 hover:border-sky-400 dark:hover:border-sky-400 shadow-sm hover:shadow-md"
           >
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-1.5 font-mono text-xs font-bold text-orange-600 dark:text-orange-400">
@@ -215,10 +217,18 @@ export const MaintenanceDashboard: React.FC = () => {
               </p>
 
               {ticket.imageUrl && (
-                <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 h-28">
-                  <img src={ticket.imageUrl} alt="Complaint Issue" className="w-full h-full object-cover" />
+                <div 
+                  onClick={() => setPreviewModalImg(ticket.imageUrl!)}
+                  className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 h-28 cursor-pointer hover:border-orange-500 transition-all"
+                  title={language === 'am' ? 'ፎቶውን በሙሉ መጠን ለማየት ይጫኑ' : 'Click to inspect full photo'}
+                >
+                  <img src={ticket.imageUrl} alt="Complaint Issue" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-1.5 text-white text-xs font-bold">
+                    <Maximize2 className="w-4 h-4" />
+                    <span>{language === 'am' ? 'አጉላ' : 'Enlarge'}</span>
+                  </div>
                   <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] text-white font-mono">
-                    {language === 'am' ? 'የተማሪው ፎቶ' : 'Student Photo'}
+                    {language === 'am' ? 'የብልሽቱ ፎቶ' : 'Defect Photo'}
                   </span>
                 </div>
               )}
@@ -317,6 +327,49 @@ export const MaintenanceDashboard: React.FC = () => {
         </div>
       )}
       </div>
+
+      {/* Full Photo Inspection Modal for Maintenance Technician */}
+      {previewModalImg && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in"
+          onClick={() => setPreviewModalImg(null)}
+        >
+          <div 
+            className="relative max-w-2xl w-full bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-2xl p-4 animate-in zoom-in-95" 
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+                <Wrench className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                <span>{language === 'am' ? 'የብልሽት ፎቶ ዝርዝር ምርመራ' : 'Work Order Defect Inspection'}</span>
+              </h4>
+              <button 
+                onClick={() => setPreviewModalImg(null)} 
+                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                title={language === 'am' ? 'ዝጋ' : 'Close'}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center">
+              <img src={previewModalImg} alt="Damage Defect Full Inspection" className="w-full max-h-[75vh] object-contain" />
+            </div>
+
+            <div className="pt-3 flex items-center justify-between">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                {language === 'am' ? 'የጥገና ኢንጂነሪንግ እይታ' : 'Field Technician Diagnostic View'}
+              </span>
+              <button
+                onClick={() => setPreviewModalImg(null)}
+                className="px-4 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer"
+              >
+                {language === 'am' ? 'ዝጋ' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 };

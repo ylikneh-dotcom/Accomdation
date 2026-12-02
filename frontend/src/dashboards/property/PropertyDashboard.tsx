@@ -160,25 +160,26 @@ export const PropertyDashboard: React.FC = () => {
         }
       }}
       taskLists={propertyTaskLists}
-      bannerImage="/assets/images/dormitory_blocks.jpg"
+      bannerImage="/assets/images/campus_gate.jpg"
     >
       <div className="space-y-6 animate-in fade-in">
       {/* Top Banner */}
-      <div className="rounded-2xl border border-purple-200 dark:border-purple-500/30 bg-gradient-to-r from-purple-50 via-white to-purple-50 dark:from-slate-900 dark:via-[#180F28] dark:to-slate-900 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+      <div className="rounded-3xl border-2 border-sky-300/90 dark:border-sky-500/40 bg-gradient-to-r from-sky-50 via-white to-sky-100/80 dark:from-[#071129] dark:via-[#0D1E42] dark:to-[#071636] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
         <div className="flex items-center space-x-4">
-          <div className="p-3.5 bg-purple-100 dark:bg-purple-950 border border-purple-300 dark:border-purple-500/40 rounded-2xl text-purple-700 dark:text-purple-400">
+          <div className="p-3.5 bg-gradient-to-br from-sky-500 to-blue-600 rounded-2xl text-white shadow-lg shadow-sky-500/25">
             <Package className="w-8 h-8" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                 {language === 'am' ? 'የዩኒቨርሲቲው ቋሚ ንብረት አስተዳደር' : 'University Property & Fixed Assets Console'}
               </h2>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">
-                {language === 'am' ? 'የንብረት መዝገብ' : 'INVENTORY REGISTRY'}
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40">
+                📦 {language === 'am' ? 'የንብረት መዝገብ' : 'INVENTORY REGISTRY'}
               </span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-medium">
               {language === 'am'
                 ? 'የንብረት ቁጥጥር፣ የቦታ ዝውውር እና የሁኔታ ክትትል በዶርሞች፣ በላቦራቶሪዎችና በመማሪያ ክፍሎች ውስጥ::'
                 : 'Asset tracking, location transfers, and condition monitoring across dormitories, laboratories, and lecture halls.'}
@@ -186,20 +187,20 @@ export const PropertyDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-3.5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+            className="px-4 py-2.5 bg-gradient-to-r from-sky-500 via-sky-600 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold rounded-xl text-xs flex items-center space-x-1.5 transition-all shadow-lg shadow-sky-500/25 hover:scale-[1.02] active:scale-95 cursor-pointer border border-sky-300/40"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
             <span>{language === 'am' ? 'አዲስ ንብረት መዝግብ' : 'Register New Asset'}</span>
           </button>
 
           <button
             onClick={exportInventory}
-            className="px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+            className="px-3.5 py-2.5 bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 border-2 border-sky-200 dark:border-sky-500/40 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+            <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>{language === 'am' ? 'ወደ CSV ላክ' : 'Export CSV'}</span>
           </button>
         </div>
@@ -210,37 +211,41 @@ export const PropertyDashboard: React.FC = () => {
         <div className="space-y-6 animate-in fade-in">
           {/* KPI Counters */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-sky-100/60 dark:from-[#0F3577] dark:to-[#0A2252] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 to-blue-500" />
+              <div className="text-xs text-slate-700 dark:text-slate-300 font-bold">
                 {language === 'am' ? 'ጠቅላላ የተመዘገቡ ንብረቶች' : 'Total Registered Assets'}
               </div>
-              <div className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">{totalCount}</div>
+              <div className="text-3xl font-black text-sky-700 dark:text-sky-300 mt-1">{totalCount}</div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-cyan-50/60 dark:from-[#0D2E6B] dark:to-[#081D46] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 to-sky-500" />
+              <div className="text-xs text-slate-700 dark:text-slate-300 font-bold">
                 {language === 'am' ? 'በጥሩ ሁኔታ ላይ ያሉ' : 'Good / Prime Condition'}
               </div>
-              <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{goodCount}</div>
+              <div className="text-3xl font-black text-sky-600 dark:text-sky-400 mt-1">{goodCount}</div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-cyan-50/90 via-white to-sky-100/60 dark:from-[#10245E] dark:to-[#08153A] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 to-blue-600" />
+              <div className="text-xs text-slate-700 dark:text-slate-300 font-bold">
                 {language === 'am' ? 'ጥገና የሚያስፈልጋቸው' : 'Requires Repair'}
               </div>
-              <div className="text-2xl font-extrabold text-amber-500 mt-1">{repairCount}</div>
+              <div className="text-3xl font-black text-sky-700 dark:text-sky-300 mt-1">{repairCount}</div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-blue-50/60 dark:from-[#0C2B63] dark:to-[#081A3E] border-2 border-sky-200/90 dark:border-sky-500/40 shadow-sm relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-cyan-400" />
+              <div className="text-xs text-slate-700 dark:text-slate-300 font-bold">
                 {language === 'am' ? 'የተበላሸ / የጠፋ' : 'Damaged / Missing'}
               </div>
-              <div className="text-2xl font-extrabold text-red-500 mt-1">{damagedCount}</div>
+              <div className="text-3xl font-black text-sky-800 dark:text-sky-300 mt-1">{damagedCount}</div>
             </div>
           </div>
 
           {/* Filter and Search Bar */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-50 via-white to-sky-100/50 dark:from-slate-900 dark:to-slate-900/90 border-2 border-sky-200/80 dark:border-sky-500/30 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
             <div className="flex flex-1 items-center space-x-3">
               <div className="relative flex-1 max-w-sm">
                 <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -284,9 +289,10 @@ export const PropertyDashboard: React.FC = () => {
           </div>
 
           {/* Properties Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 shadow-sm">
+          <div className="overflow-x-auto rounded-2xl border-2 border-sky-200/80 dark:border-sky-500/30 bg-white dark:bg-slate-900/90 shadow-md relative">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-mono text-[10px] uppercase border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-gradient-to-r from-sky-50 via-sky-100/50 to-sky-50 dark:from-slate-950 dark:to-slate-900 text-sky-900 dark:text-sky-300 font-mono text-[10px] uppercase border-b border-sky-200 dark:border-slate-800">
                 <tr>
                   <th className="py-3 px-4">{language === 'am' ? 'የንብረት ኮድ' : 'Property Code'}</th>
                   <th className="py-3 px-4">{language === 'am' ? 'የእቃው ስም' : 'Item Name'}</th>
@@ -350,9 +356,10 @@ export const PropertyDashboard: React.FC = () => {
       {/* Tab 2: Campus Buildings & Property Locations */}
       {activeTab === 'locations' && (
         <div className="space-y-6 animate-in fade-in max-w-5xl mx-auto">
-          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900/90 border-2 border-sky-200/90 dark:border-sky-500/30 shadow-lg space-y-5 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
             <div className="flex items-center space-x-3">
-              <div className="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400">
+              <div className="p-2.5 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md">
                 <Building className="w-6 h-6" />
               </div>
               <div>

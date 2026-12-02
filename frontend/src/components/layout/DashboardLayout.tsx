@@ -42,34 +42,29 @@ interface DashboardLayoutProps {
 }
 
 /* ─────────────────────────────────────────────────────────
-   Distinctive Non-Standard Animated Hamburger Icon
-   Three styled lines:
-   - Line 1: Long gradient cyan/blue bar
-   - Line 2: Center dot + medium amber bar
-   - Line 3: Stepped gradient bar
-   When opened, morphs smoothly into an artistic 'X'
+   Simple Single-Color Animated Hamburger Icon
+   Three clean uniform bars in one simple color
+   When opened, morphs smoothly into an 'X'
    ───────────────────────────────────────────────────────── */
 const CustomHamburgerIcon: React.FC<{ isOpen: boolean }> = ({ isOpen }) => (
   <div className="relative w-6 h-6 flex flex-col items-center justify-center cursor-pointer select-none">
     {/* Bar 1 (Top) */}
     <span
-      className={`block absolute h-[2.5px] rounded-full transition-all duration-300 ease-in-out
-        bg-gradient-to-r from-blue-600 to-cyan-500 dark:from-cyan-400 dark:to-blue-400
-        ${isOpen ? 'w-5 rotate-45 translate-y-0' : 'w-5 -translate-y-1.5'}`}
+      className={`block absolute w-5 h-[2.5px] rounded-full transition-all duration-300 ease-in-out
+        bg-sky-600 dark:bg-sky-400
+        ${isOpen ? 'rotate-45 translate-y-0' : '-translate-y-1.5'}`}
     />
-    {/* Bar 2 (Middle - dot + bar) */}
-    <div
-      className={`absolute flex items-center space-x-1 transition-all duration-200 ease-in-out
+    {/* Bar 2 (Middle) */}
+    <span
+      className={`block absolute w-5 h-[2.5px] rounded-full transition-all duration-200 ease-in-out
+        bg-sky-600 dark:bg-sky-400
         ${isOpen ? 'opacity-0 scale-50' : 'opacity-100 scale-100'}`}
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" />
-      <span className="w-3.5 h-[2.5px] rounded-full bg-gradient-to-r from-amber-500 to-orange-500 dark:from-amber-400 dark:to-orange-400" />
-    </div>
+    />
     {/* Bar 3 (Bottom) */}
     <span
-      className={`block absolute h-[2.5px] rounded-full transition-all duration-300 ease-in-out
-        bg-gradient-to-r from-cyan-500 to-blue-600 dark:from-blue-400 dark:to-cyan-400
-        ${isOpen ? 'w-5 -rotate-45 translate-y-0' : 'w-4 translate-y-1.5 translate-x-0.5'}`}
+      className={`block absolute w-5 h-[2.5px] rounded-full transition-all duration-300 ease-in-out
+        bg-sky-600 dark:bg-sky-400
+        ${isOpen ? '-rotate-45 translate-y-0' : 'translate-y-1.5'}`}
     />
   </div>
 );
@@ -171,20 +166,21 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const currentRoleInfo = role ? roleLabels[role] : roleLabels.SUPER_ADMIN;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-[#050C1F] text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-sky-100/70 dark:from-[#040B1C] dark:via-[#071633] dark:to-[#061A3D] text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
       
       {/* ========================================================= */}
       {/* TOP NAVBAR: HAMBURGER, UNIVERSITY LOGO & TITLE ON NAVBAR  */}
       {/* ========================================================= */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#071129]/95 backdrop-blur-md border-b border-slate-200 dark:border-cyan-500/20 px-3 sm:px-6 py-2.5 shadow-sm dark:shadow-md transition-colors duration-200">
+      <header className="sticky top-0 z-40 bg-sky-50/95 dark:bg-[#071129]/95 backdrop-blur-md border-b-2 border-sky-200 dark:border-sky-500/30 px-3 sm:px-6 py-2.5 shadow-sm dark:shadow-md transition-colors duration-200 relative">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
         <div className="flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           
           {/* Left: Non-Standard Hamburger + University Logo & Title */}
           <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0">
-            {/* Non-Standard Animated Hamburger Button */}
+            {/* Simple Single-Color Hamburger Button */}
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 sm:p-2.5 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 hover:from-blue-100 hover:to-cyan-100 dark:from-slate-800 dark:to-slate-800/80 dark:hover:from-slate-700 dark:hover:to-slate-700/80 border border-blue-200 dark:border-cyan-500/30 shadow-sm transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
+              className="p-2 sm:p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-sky-200 dark:border-sky-500/30 shadow-sm transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
               title={language === 'am' ? 'የተግባራት ማውጫ (ዝርዝር)' : 'Navigation Task List'}
               aria-label="Toggle Navigation List"
             >
@@ -193,11 +189,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
             {/* University Logo */}
             <div className="relative shrink-0">
-              <div className="p-0.5 rounded-full bg-blue-50 dark:bg-cyan-950/80 border-2 border-blue-500 dark:border-cyan-400 shadow-md">
+              <div className="p-0.5 rounded-full bg-sky-100 dark:bg-sky-950 border-2 border-sky-400 shadow-md">
                 <img
                   src="/assets/images/wachemo_logo.jpg"
                   alt="Wachemo Logo"
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover bg-white"
                 />
               </div>
             </div>
@@ -293,7 +289,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       <CheckCircle className="w-4 h-4 text-blue-500 dark:text-cyan-400 shrink-0 mt-0.5" />
                       <div>
                         <p className="font-bold text-slate-900 dark:text-white">
-                          {language === 'am' ? 'የአካዳሚክ ዓመት 2017 ተማሪዎች ዝርዝር ተጭኗል' : 'Batch 2024 admissions uploaded'}
+                          {language === 'am' ? 'የአካዳሚክ ዓመት 2019 (2026/27) ተማሪዎች ዝርዝር ተጭኗል' : 'Academic Year 2026/27 (Batch 2026) admissions uploaded'}
                         </p>
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">10 mins ago • Registrar</span>
                       </div>
@@ -387,12 +383,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Slide-Out Navigation Drawer */}
       <aside
-        className={`fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] z-50 bg-white dark:bg-[#071129] border-r border-slate-200 dark:border-cyan-500/20 shadow-2xl flex flex-col justify-between transform transition-transform duration-300 ease-in-out ${
+        className={`fixed top-0 left-0 bottom-0 w-80 max-w-[85vw] z-50 bg-gradient-to-b from-sky-50 via-white to-sky-50 dark:from-[#071129] dark:via-[#081736] dark:to-[#071129] border-r-2 border-sky-200 dark:border-sky-500/30 shadow-2xl flex flex-col justify-between transform transition-transform duration-300 ease-in-out ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
+        <div className="h-1 w-full bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500 shrink-0" />
         {/* Drawer Header */}
-        <div className="p-4 border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/60">
+        <div className="p-4 border-b border-sky-200 dark:border-sky-500/20 flex items-center justify-between bg-sky-100/60 dark:bg-slate-900/80">
           <div className="flex items-center space-x-3">
             <div className="p-1 rounded-full bg-blue-50 dark:bg-cyan-950/90 border-2 border-blue-500 dark:border-cyan-400 shadow-sm">
               <img
@@ -440,8 +437,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer group ${
                   isActive
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/25 scale-[1.01]'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-slate-800/80 border border-transparent hover:border-slate-200 dark:hover:border-slate-700/50'
+                    ? 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-lg shadow-sky-500/25 scale-[1.01]'
+                    : 'text-slate-700 dark:text-slate-200 hover:text-sky-700 dark:hover:text-white hover:bg-sky-100/70 dark:hover:bg-slate-800/80 border border-transparent hover:border-sky-200 dark:hover:border-sky-500/30'
                 }`}
               >
                 <div className="flex items-center space-x-3 min-w-0">
@@ -500,7 +497,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       {/* TOP UNIVERSITY IMAGE BANNER                               */}
       {/* ========================================================= */}
       <div className="px-3 sm:px-6 lg:px-8 pt-4">
-        <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-blue-200 dark:border-cyan-500/30 shadow-lg dark:shadow-2xl bg-gradient-to-r from-[#003882] via-[#0251BC] to-[#0468E8] min-h-[120px] sm:min-h-[140px] flex items-center justify-between">
+        <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-sky-300/90 dark:border-sky-500/40 shadow-xl bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] min-h-[120px] sm:min-h-[140px] flex items-center justify-between">
+          <div className="absolute top-0 left-0 right-0 h-1 z-20 bg-gradient-to-r from-sky-300 via-cyan-300 to-blue-400" />
           {/* Crystal-Clear Campus University Photo on Right Side */}
           <div className="absolute right-0 top-0 bottom-0 w-3/5 sm:w-2/3 md:w-3/5 pointer-events-none overflow-hidden">
             <img
@@ -508,18 +506,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               alt="Wachemo University Campus"
               className="w-full h-full object-cover object-right sm:object-center brightness-105 contrast-105"
             />
-            {/* Subtle left feather edge to blend seamlessly into header blue, leaving the campus building 100% crystal clear */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#003882] via-[#003882]/80 via-10% to-transparent to-30%" />
+            {/* Subtle left feather edge blending light blue cleanly into crystal-clear campus building */}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9]/75 via-10% to-transparent to-32%" />
           </div>
 
           {/* Left Side Content & Branding */}
           <div className="relative z-10 p-4 sm:p-6 lg:p-7 flex items-center space-x-3 sm:space-x-4 max-w-xl">
             {/* Glowing University Emblem */}
-            <div className="shrink-0 p-1 rounded-full bg-cyan-950/80 border-2 border-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.4)]">
+            <div className="shrink-0 p-1 rounded-full bg-sky-100/20 border-2 border-sky-200 shadow-[0_0_20px_rgba(56,189,248,0.5)]">
               <img
                 src="/assets/images/wachemo_logo.jpg"
                 alt="Wachemo Logo"
-                className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover"
+                className="w-12 h-12 sm:w-16 sm:h-16 rounded-full object-cover bg-white"
               />
             </div>
 
