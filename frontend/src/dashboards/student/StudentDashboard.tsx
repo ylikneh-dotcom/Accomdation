@@ -82,7 +82,6 @@ export const StudentDashboard: React.FC = () => {
   // Application Form State
   const [specialNeeds, setSpecialNeeds] = useState(false);
   const [specialNeedsDesc, setSpecialNeedsDesc] = useState('');
-  const [preferredFloor, setPreferredFloor] = useState('Ground / 1st Floor');
   const [emergencyContact, setEmergencyContact] = useState('+251 911 223344');
   const [applicationSubmittedMsg, setApplicationSubmittedMsg] = useState('');
 
@@ -151,18 +150,21 @@ export const StudentDashboard: React.FC = () => {
     e.preventDefault();
     if (!currentUser) return;
 
+    const matchedStudent = officialStudents.find(
+      s => s.studentId === currentUser.studentId || s.fullName.toLowerCase() === currentUser.name.toLowerCase()
+    );
+
     applyForAccommodation({
       studentId: currentUser.id,
       studentName: currentUser.name,
       studentIdNumber: currentUser.studentId || 'WCU/2026/0001',
-      gender: 'MALE',
-      college: currentUser.collegeId || 'College of Engineering and Technology',
-      department: currentUser.departmentName || 'Software Engineering',
-      batch: currentUser.batch || 'Batch 2024',
+      gender: matchedStudent?.gender || 'MALE',
+      college: currentUser.collegeId || matchedStudent?.collegeName || 'College of Engineering and Technology',
+      department: currentUser.departmentName || matchedStudent?.departmentName || 'Software Engineering',
+      batch: currentUser.batch || matchedStudent?.batch || `Batch ${new Date().getFullYear()}`,
       semester: currentUser.semester || 'Semester 1',
       specialNeeds,
       specialNeedsDescription: specialNeedsDesc,
-      preferredFloor,
       emergencyContact
     });
 
@@ -633,8 +635,8 @@ export const StudentDashboard: React.FC = () => {
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {language === 'am'
-                  ? 'የመኖሪያ ማመልከቻዎን ያስገቡ:: ሲስተሙ በአይ (AI) አማካኝነት ከተመሳሳይ ባችና ዲፓርትመንት ተማሪዎች ጋር ይመድብዎታል::'
-                  : 'Submit your accommodation request. The system will leverage AI to match you with compatible batchmates and appropriate room floors.'}
+                  ? 'የመኖሪያ ማመልከቻዎን ያስገቡ:: ሲስተሙ በቅደም ተከተል መሠረት (ልዩ ፍላጎት ካልሆነ በቀር) በመጀመሪያ የአንድ ዲፓርትመንትና ባች፣ ቀጥሎ የአንድ ዲፓርትመንት፣ ከዚያም የአንድ ኮሌጅ ተማሪዎችን አብሮ ይመድባል::'
+                  : 'Submit your accommodation request. Unless there is a special case override, the system places you step-by-step: same department & batch → same department → same college.'}
               </p>
             </div>
           </div>
@@ -670,22 +672,6 @@ export const StudentDashboard: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
-                {language === 'am' ? 'ተመራጭ ፎቅ' : 'Preferred Floor Level'}
-              </label>
-              <select
-                value={preferredFloor}
-                onChange={(e) => setPreferredFloor(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white"
-              >
-                <option value="Ground / 1st Floor">{language === 'am' ? 'ምድር / 1ኛ ፎቅ' : 'Ground / 1st Floor'}</option>
-                <option value="2nd Floor">{language === 'am' ? '2ኛ ፎቅ' : '2nd Floor'}</option>
-                <option value="3rd Floor">{language === 'am' ? '3ኛ ፎቅ' : '3rd Floor'}</option>
-                <option value="4th Floor">{language === 'am' ? '4ኛ ፎቅ' : '4th Floor'}</option>
-              </select>
             </div>
 
             <div>

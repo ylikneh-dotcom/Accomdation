@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -42,7 +43,8 @@ import {
   Eye,
   CheckCircle2,
   Image as ImageIcon,
-  FileCheck
+  FileCheck,
+  FileSpreadsheet
 } from 'lucide-react';
 import {
   BarChart,
@@ -117,10 +119,14 @@ export const SuperAdminDashboard: React.FC = () => {
   // Edit Student Modal State
   const [editingStudent, setEditingStudent] = useState<OfficialStudentRecord | null>(null);
 
-  // Bulk Upload File State
+  // Bulk Upload File State (Excel .xlsx/.xls & CSV)
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadText, setUploadText] = useState('');
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadParsedRows, setUploadParsedRows] = useState<(OfficialStudentRecord & { isDuplicate?: boolean })[]>([]);
+  const [uploadParseError, setUploadParseError] = useState('');
   const [uploadSuccessMsg, setUploadSuccessMsg] = useState('');
+  const excelInputRef = React.useRef<HTMLInputElement>(null);
 
   // Academic Structure State: Add College
   const [newCollegeName, setNewCollegeName] = useState('');
@@ -366,53 +372,301 @@ export const SuperAdminDashboard: React.FC = () => {
     showToast(language === 'am' ? 'የተማሪው መረጃ ተሻሽሏል!' : 'Student record updated successfully!');
   };
 
-  // Handle Bulk CSV upload
-  const handleBulkUpload = () => {
-    if (!uploadText.trim()) return;
+  // Helper: normalize Excel header lookups across flexible column names
+  const getExcelCell = (row: Record<string, unknown>, aliases: string[]): string => {
+    const normalizedEntries = Object.entries(row).map(([k, v]) => [
+      k.trim().toLowerCase().replace(/[\s_/-]+/g, ''),
+      String(v ?? '').trim()
+    ] as const);
+    for (const alias of aliases) {
+      const hit = normalizedEntries.find(([k]) => k === alias);
+      if (hit && hit[1]) return hit[1];
+    }
+    return '';
+  };
+
+  // Map raw Excel/CSV row objects to OfficialStudentRecord with duplicate checking
+  const buildParsedStudentRecords = (
+    recordsInput: Array<Record<string, unknown> | string[]>,
+    sourceLabel: string
+  ): (OfficialStudentRecord & { isDuplicate?: boolean })[] => {
+    const fallbackYear = String(new Date().getFullYear());
+    const existingSeniorIds = new Set(
+      officialStudents
+        .filter(s => s.studentId && s.studentId.toUpperCase() !== 'PENDING-ID')
+        .map(s => s.studentId.toUpperCase())
+    );
+    const existingEntranceIds = new Set(
+      officialStudents.filter(s => s.entranceId).map(s => s.entranceId!.toUpperCase())
+    );
+    const seenSenior = new Set<string>();
+    const seenEntrance = new Set<string>();
+
+    const out: (OfficialStudentRecord & { isDuplicate?: boolean })[] = [];
+
+    recordsInput.forEach((rawRow, index) => {
+      let rawCategory = '';
+      let rawStudentId = '';
+      let rawEntranceId = '';
+      let rawFan = '';
+      let fullName = '';
+      let amharicName = '';
+      let phone = '';
+      let collegeName = '';
+      let departmentName = '';
+      let batch = '';
+      let semester = '';
+      let rawGender = '';
+
+      if (Array.isArray(rawRow)) {
+        const parts = rawRow.map(c => String(c ?? '').trim());
+        if (parts.every(p => !p)) return;
+        const firstCol = parts[0].toLowerCase();
+        if (index === 0 && (firstCol.includes('student') || firstCol.includes('category') || firstCol === 'id')) return;
+
+        // Positional CSV fallback: StudentID, FullName(EN), FullName(AM), College, Department, Batch, Semester, Gender, [EntranceID, FAN, Phone, Category]
+        rawStudentId = parts[0] || '';
+        fullName = parts[1] || '';
+        amharicName = parts[2] || fullName;
+        collegeName = parts[3] || '';
+        departmentName = parts[4] || '';
+        batch = parts[5] || '';
+        semester = parts[6] || '';
+        rawGender = (parts[7] || '').toUpperCase();
+        rawEntranceId = parts[8] || '';
+        rawFan = (parts[9] || '').replace(/\D/g, '');
+        phone = parts[10] || '';
+        rawCategory = parts[11] || '';
+      } else {
+        rawCategory = getExcelCell(rawRow, ['category', 'studentcategory', 'studenttype', 'type']);
+        rawStudentId = getExcelCell(rawRow, ['studentid', 'wcuid', 'idnumber', 'universityid', 'id']);
+        rawEntranceId = getExcelCell(rawRow, ['entranceid', 'entrance', 'entrancenumber', 'nationalexamid', 'examid']);
+        rawFan = getExcelCell(rawRow, ['nationalidfan', 'nationalid', 'fan', 'fayda', 'faydaid', 'faydanumber']).replace(/\D/g, '');
+        fullName = getExcelCell(rawRow, ['fullnameen', 'fullname', 'studentname', 'name', 'officialname']);
+        amharicName = getExcelCell(rawRow, ['fullnameam', 'amharicname', 'nameam', 'amharic']) || fullName;
+        phone = getExcelCell(rawRow, ['phone', 'phonenumber', 'mobile', 'tel', 'telephone']);
+        collegeName = getExcelCell(rawRow, ['college', 'collegename', 'faculty', 'school']);
+        departmentName = getExcelCell(rawRow, ['department', 'departmentname', 'dept', 'program']);
+        batch = getExcelCell(rawRow, ['batch', 'batchyear', 'year', 'entryyear']);
+        semester = getExcelCell(rawRow, ['semester', 'sem']);
+        rawGender = getExcelCell(rawRow, ['gender', 'sex']).toUpperCase();
+      }
+
+      if (!fullName || (!rawStudentId && !rawEntranceId)) return;
+
+      const catUpper = rawCategory.toUpperCase();
+      let category: StudentCategory = 'SENIOR';
+      if (catUpper.includes('REMED')) {
+        category = 'REMEDIAL';
+      } else if (catUpper.includes('FRESH')) {
+        category = 'FRESHMAN';
+      } else if (catUpper.includes('SEN')) {
+        category = 'SENIOR';
+      } else if (rawEntranceId && (!rawStudentId || rawStudentId.toUpperCase() === 'PENDING-ID')) {
+        category = rawEntranceId.toUpperCase().startsWith('REM') ? 'REMEDIAL' : 'FRESHMAN';
+      }
+
+      const normalizedEntrance = rawEntranceId ? rawEntranceId.toUpperCase() : undefined;
+      const normalizedStudentId =
+        category === 'SENIOR'
+          ? (rawStudentId || `WCU/${fallbackYear}/${String(100 + index).padStart(4, '0')}`).toUpperCase()
+          : (rawStudentId && rawStudentId.toUpperCase() !== 'PENDING-ID' ? rawStudentId.toUpperCase() : 'PENDING-ID');
+
+      const gender: 'MALE' | 'FEMALE' =
+        rawGender.startsWith('F') || rawGender.includes('ሴት') ? 'FEMALE' : 'MALE';
+
+      const isDup =
+        (normalizedStudentId !== 'PENDING-ID' &&
+          (existingSeniorIds.has(normalizedStudentId) || seenSenior.has(normalizedStudentId))) ||
+        (Boolean(normalizedEntrance) &&
+          (existingEntranceIds.has(normalizedEntrance!) || seenEntrance.has(normalizedEntrance!)));
+
+      if (!isDup) {
+        if (normalizedStudentId !== 'PENDING-ID') seenSenior.add(normalizedStudentId);
+        if (normalizedEntrance) seenEntrance.add(normalizedEntrance);
+      }
+
+      out.push({
+        id: `rec-imp-${Date.now()}-${index}`,
+        studentId: normalizedStudentId,
+        entranceId: normalizedEntrance,
+        nationalIdFan: rawFan.length === 16 ? rawFan : undefined,
+        studentCategory: category,
+        fullName,
+        amharicName: amharicName || fullName,
+        phone: phone || undefined,
+        collegeName:
+          collegeName ||
+          (category === 'REMEDIAL'
+            ? 'Remedial Studies Directorate'
+            : category === 'FRESHMAN'
+              ? 'Freshman Studies Directorate'
+              : 'College of Engineering and Technology'),
+        departmentName:
+          departmentName ||
+          (category === 'REMEDIAL'
+            ? 'Remedial Program'
+            : category === 'FRESHMAN'
+              ? 'Freshman Program'
+              : 'Software Engineering'),
+        batch: batch || `Batch ${fallbackYear}`,
+        semester: semester || 'Semester 1',
+        gender,
+        status: 'VERIFIED',
+        isRegistered: false,
+        uploadedAt: new Date().toISOString().split('T')[0],
+        notes: `Imported via ${sourceLabel}`,
+        isDuplicate: isDup
+      });
+    });
+
+    return out;
+  };
+
+  // Handle real Excel (.xlsx / .xls / .csv) file upload & preview
+  const handleExcelFileUpload = async (file: File) => {
+    setUploadParseError('');
+    setUploadSuccessMsg('');
+    setUploadFileName(file.name);
 
     try {
-      const lines = uploadText.trim().split('\n');
-      const parsedRecords: OfficialStudentRecord[] = [];
-
-      lines.forEach((line, index) => {
-        if (index === 0 && line.toLowerCase().includes('student')) return;
-
-        const parts = line.split(',').map(p => p.trim());
-        if (parts.length >= 4) {
-          parsedRecords.push({
-            id: `rec-imp-${Date.now()}-${index}`,
-            studentId: parts[0] || `WCU/2026/${String(100 + index).padStart(4, '0')}`,
-            fullName: parts[1] || 'Student Name',
-            amharicName: parts[2] || parts[1] || 'ተማሪ',
-            collegeName: parts[3] || 'College of Engineering and Technology',
-            departmentName: parts[4] || 'Software Engineering',
-            batch: parts[5] || 'Batch 2026',
-            semester: parts[6] || 'Semester 1',
-            gender: (parts[7]?.toUpperCase() === 'FEMALE' ? 'FEMALE' : 'MALE'),
-            status: 'VERIFIED',
-            isRegistered: false,
-            uploadedAt: new Date().toISOString().split('T')[0],
-            notes: 'Imported via CSV batch upload'
-          });
-        }
-      });
-
-      if (parsedRecords.length > 0) {
-        addOfficialStudentsBulk(parsedRecords);
-        setUploadSuccessMsg(
-          language === 'am'
-            ? `${parsedRecords.length} ይፋዊ የተማሪዎች መዝገብ በተሳካ ሁኔታ ተጭኗል!`
-            : `Successfully imported ${parsedRecords.length} official student records!`
-        );
-        setTimeout(() => {
-          setShowUploadModal(false);
-          setUploadText('');
-          setUploadSuccessMsg('');
-        }, 1200);
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) {
+        setUploadParseError(language === 'am' ? 'በፋይሉ ውስጥ ባዶ ሉህ ተገኝቷል::' : 'No worksheet found inside the uploaded file.');
+        setUploadParsedRows([]);
+        return;
       }
+
+      const sheet = workbook.Sheets[firstSheetName];
+      const objectRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      let parsed = buildParsedStudentRecords(objectRows, `Excel (${file.name})`);
+
+      // Positional fallback if sheet used non-standard headers or no header row
+      if (parsed.length === 0) {
+        const arrayRows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '' });
+        parsed = buildParsedStudentRecords(arrayRows, `Excel (${file.name})`);
+      }
+
+      if (parsed.length === 0) {
+        setUploadParseError(
+          language === 'am'
+            ? 'ተቀባይነት ያለው የተማሪ ረድፍ አልተገኘም:: እባክዎ ቢያንስ ሙሉ ስም (Full Name) እና የተማሪ/መግቢያ መታወቂያ (Student ID ወይም Entrance ID) ያካትቱ::'
+            : 'No valid student rows detected. Include at least Full Name and Student ID (or Entrance ID for Freshman/Remedial).'
+        );
+      }
+      setUploadParsedRows(parsed);
     } catch (err) {
-      alert(language === 'am' ? 'የፋይል ስህተት፡ እባክዎ በትክክለኛው የኮማ ቅርጸት ያስገቡ::' : 'Error parsing CSV format. Ensure comma-separated values.');
+      setUploadParsedRows([]);
+      setUploadParseError(
+        language === 'am'
+          ? 'የExcel ፋይሉን ማንበብ አልተቻለም:: እባክዎ ትክክለኛ .xlsx፣ .xls ወይም .csv ፋይል ይምረጡ::'
+          : 'Could not read spreadsheet file. Please upload a valid .xlsx, .xls, or .csv workbook.'
+      );
     }
+  };
+
+  // Download working .xlsx Excel template for Admins
+  const downloadExcelTemplate = () => {
+    const templateRows = [
+      {
+        Category: 'SENIOR',
+        'Student ID': 'WCU/2026/0501',
+        'Entrance ID': '',
+        'National ID / FAN': '1234567890123501',
+        'Full Name (EN)': 'Ermias Alemu Desta',
+        'Full Name (AM)': 'ኤርሚያስ አለሙ ደስታ',
+        Phone: '+251 911 445566',
+        College: 'College of Engineering and Technology',
+        Department: 'Software Engineering',
+        Batch: 'Batch 2024',
+        Semester: 'Semester 1',
+        Gender: 'MALE'
+      },
+      {
+        Category: 'FRESHMAN',
+        'Student ID': '',
+        'Entrance ID': 'ENT/2026/1050',
+        'National ID / FAN': '1234567890123502',
+        'Full Name (EN)': 'Selamawit Bekele Tadesse',
+        'Full Name (AM)': 'ሰላማዊት በቀለ ታደሰ',
+        Phone: '+251 912 778899',
+        College: '',
+        Department: '',
+        Batch: '',
+        Semester: '',
+        Gender: 'FEMALE'
+      },
+      {
+        Category: 'REMEDIAL',
+        'Student ID': '',
+        'Entrance ID': 'REM/2026/2050',
+        'National ID / FAN': '1234567890123503',
+        'Full Name (EN)': 'Dawit Girma Kassa',
+        'Full Name (AM)': 'ዳዊት ግርማ ካሳ',
+        Phone: '+251 913 223344',
+        College: '',
+        Department: '',
+        Batch: '',
+        Semester: '',
+        Gender: 'MALE'
+      }
+    ];
+
+    const worksheet = XLSX.utils.json_to_sheet(templateRows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Students');
+    XLSX.writeFile(workbook, 'wachemo_student_upload_template.xlsx');
+  };
+
+  // Import parsed Excel rows or manual CSV text into officialStudents
+  const handleBulkUpload = () => {
+    setUploadParseError('');
+    let parsedRecords: (OfficialStudentRecord & { isDuplicate?: boolean })[] = uploadParsedRows;
+
+    // Fallback to pasted CSV text if no Excel file rows are loaded
+    if (parsedRecords.length === 0 && uploadText.trim()) {
+      const csvLines = uploadText
+        .trim()
+        .split('\n')
+        .map(line => line.split(',').map(p => p.trim()));
+      parsedRecords = buildParsedStudentRecords(csvLines, 'CSV batch upload');
+    }
+
+    const readyToImport = parsedRecords
+      .filter(r => !r.isDuplicate)
+      .map(({ isDuplicate: _dup, ...record }) => record);
+
+    if (readyToImport.length === 0) {
+      setUploadParseError(
+        language === 'am'
+          ? 'ለማስገባት ዝግጁ የሆነ አዲስ ተማሪ የለም (ሁሉም ቀድሞ ተመዝግበው ወይም ፋይል አልተመረጠም):: '
+          : 'No new valid student records ready to import. Upload an Excel/CSV file or check for duplicates.'
+      );
+      return;
+    }
+
+    addOfficialStudentsBulk(readyToImport);
+    setUploadSuccessMsg(
+      language === 'am'
+        ? `${readyToImport.length} ይፋዊ የተማሪዎች መዝገብ ከ${uploadFileName || 'CSV'} በተሳካ ሁኔታ ተጭኗል!`
+        : `Successfully imported ${readyToImport.length} official student record(s)${uploadFileName ? ` from ${uploadFileName}` : ''}!`
+    );
+    showToast(
+      language === 'am'
+        ? `${readyToImport.length} ተማሪዎች ወደ ይፋዊ መዝገብ ገብተዋል!`
+        : `Imported ${readyToImport.length} students into official roster!`
+    );
+
+    setTimeout(() => {
+      setShowUploadModal(false);
+      setUploadText('');
+      setUploadFileName('');
+      setUploadParsedRows([]);
+      setUploadParseError('');
+      setUploadSuccessMsg('');
+    }, 1200);
   };
 
   // Export roster to CSV
@@ -703,7 +957,7 @@ export const SuperAdminDashboard: React.FC = () => {
       activeTab={activeTab}
       onTabChange={(tab) => setActiveTab(tab as any)}
       taskLists={adminTaskLists}
-      bannerImage="/assets/images/campus_administration.jpg"
+      bannerImage="/assets/images/campus_administration.jpg?v=2"
     >
       <div className="space-y-6">
 
@@ -1245,6 +1499,13 @@ export const SuperAdminDashboard: React.FC = () => {
 
             <div className="flex items-center space-x-2">
               <button
+                onClick={() => setShowUploadModal(true)}
+                className="px-3 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{language === 'am' ? 'በExcel ፋይል ጫን' : 'Upload Excel / CSV'}</span>
+              </button>
+              <button
                 onClick={exportToCSV}
                 className="px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
               >
@@ -1283,6 +1544,11 @@ export const SuperAdminDashboard: React.FC = () => {
                         {stu.entranceId && (
                           <div className="text-[10px] text-slate-500 dark:text-slate-400">
                             ENT: {stu.entranceId}
+                          </div>
+                        )}
+                        {stu.nationalIdFan && (
+                          <div className="text-[10px] text-sky-600 dark:text-sky-400">
+                            FAN: {stu.nationalIdFan}
                           </div>
                         )}
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[9px] font-bold">
@@ -2934,65 +3200,217 @@ export const SuperAdminDashboard: React.FC = () => {
       )}
 
       {/* ==================================================== */}
-      {/* MODAL: BULK CSV UPLOAD */}
+      {/* MODAL: EXCEL (.xlsx/.xls/.csv) BULK UPLOAD */}
       {/* ==================================================== */}
       {showUploadModal && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-cyan-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-500/40 rounded-2xl p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-                <Upload className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                <span>{t('admin.uploadRoster')}</span>
+                <FileSpreadsheet className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                <span>{language === 'am' ? 'የተማሪዎች ዝርዝር በExcel (.xlsx/.xls/.csv) ጫን' : 'Upload Student Roster (Excel / CSV)'}</span>
               </h3>
-              <button onClick={() => setShowUploadModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer">
+              <button
+                onClick={() => {
+                  setShowUploadModal(false);
+                  setUploadFileName('');
+                  setUploadParsedRows([]);
+                  setUploadParseError('');
+                  setUploadSuccessMsg('');
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {uploadSuccessMsg && (
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500 rounded text-emerald-800 dark:text-emerald-300 text-xs flex items-center space-x-2">
-                <CheckCircle className="w-4 h-4" />
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-500 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs flex items-center space-x-2">
+                <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>{uploadSuccessMsg}</span>
               </div>
             )}
 
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Format: <span className="font-mono text-cyan-700 dark:text-cyan-300">StudentID, FullName(EN), FullName(AM), College, Department, Batch, Semester, Gender</span>
+            {uploadParseError && (
+              <div className="p-3 bg-red-50 dark:bg-red-950/80 border border-red-300 dark:border-red-500 rounded-xl text-red-700 dark:text-red-300 text-xs flex items-center space-x-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{uploadParseError}</span>
+              </div>
+            )}
+
+            {/* Excel File Dropzone */}
+            <div
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const droppedFile = e.dataTransfer.files?.[0];
+                if (droppedFile) handleExcelFileUpload(droppedFile);
+              }}
+              onClick={() => excelInputRef.current?.click()}
+              className="border-2 border-dashed border-sky-300 dark:border-sky-500/50 bg-sky-50/60 dark:bg-sky-950/30 hover:bg-sky-100/70 dark:hover:bg-sky-950/50 rounded-2xl p-6 text-center cursor-pointer transition space-y-2"
+            >
+              <input
+                ref={excelInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleExcelFileUpload(file);
+                  e.target.value = '';
+                }}
+              />
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-500/25">
+                <FileSpreadsheet className="w-6 h-6" />
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {uploadFileName
+                  ? `${language === 'am' ? 'የተመረጠ ፋይል፡' : 'Selected File:'} ${uploadFileName}`
+                  : (language === 'am' ? 'የExcel ፋይል (.xlsx / .xls / .csv) እዚህ ይጣሉ ወይም ጠቅ ያድርጉ' : 'Click or Drag & Drop Excel File (.xlsx, .xls, .csv)')}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {language === 'am'
+                  ? 'Senior (Student ID) እና Freshman / Remedial (Entrance ID, 16-digit FAN, Phone, Gender) ሁሉንም ይደግፋል::'
+                  : 'Supports Senior (Student ID), Freshman & Remedial (Entrance ID, 16-digit FAN, Phone, Gender) sheets.'}
+              </p>
             </div>
 
-            <textarea
-              rows={6}
-              value={uploadText}
-              onChange={(e) => setUploadText(e.target.value)}
-              placeholder={`WCU/2026/0050, Ermias Alemu Desta, ኤርሚያስ አለሙ ደስታ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Male\nWCU/2026/0051, Hanna Girma Tsegaye, ሃና ግርማ ፀጋዬ, College of Natural and Computational Sciences, Computer Science, Batch 2026, Semester 1, Female`}
-              className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
-            />
-
-            <div className="flex justify-between items-center pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="text-slate-500 dark:text-slate-400">
+                Columns: <span className="font-mono text-sky-700 dark:text-sky-300">Category, Student ID, Entrance ID, National ID / FAN, Full Name, Phone, College, Department, Batch, Semester, Gender</span>
+              </div>
               <button
                 type="button"
-                onClick={() => setUploadText(`WCU/2026/0060, Betelhem Tefera, ቤተልሔም ተፈራ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Female\nWCU/2026/0061, Kalkidan Bekele, ቃልኪዳን በቀለ, College of Business and Economics, Accounting and Finance, Batch 2026, Semester 1, Female\nWCU/2026/0062, Natnael Getnet, ናትናኤል ጌትነት, College of Medicine and Health Sciences, Public Health, Batch 2026, Semester 1, Male`)}
-                className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                onClick={downloadExcelTemplate}
+                className="px-3 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/50 dark:hover:bg-sky-800/70 text-sky-800 dark:text-sky-200 font-bold flex items-center space-x-1.5 transition cursor-pointer"
               >
-                Insert Sample Batch Data
+                <Download className="w-3.5 h-3.5" />
+                <span>{language === 'am' ? 'የExcel ናሙና (.xlsx) አውርድ' : 'Download Excel Template (.xlsx)'}</span>
               </button>
+            </div>
 
-              <div className="flex space-x-2">
+            {/* Live Parsed Excel Preview Table */}
+            {uploadParsedRows.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {language === 'am' ? 'የExcel መረጃ ቅድመ-እይታ' : 'Parsed Spreadsheet Preview'}
+                  </span>
+                  <div className="flex items-center space-x-2">
+                    <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300 font-bold">
+                      Total: {uploadParsedRows.length}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 font-bold">
+                      Ready: {uploadParsedRows.filter(r => !r.isDuplicate).length}
+                    </span>
+                    {uploadParsedRows.some(r => r.isDuplicate) && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 font-bold">
+                        Duplicates Skipped: {uploadParsedRows.filter(r => r.isDuplicate).length}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="max-h-52 overflow-auto rounded-xl border border-sky-200 dark:border-slate-700">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-sky-50 dark:bg-slate-950 text-sky-900 dark:text-sky-300 font-mono sticky top-0">
+                      <tr>
+                        <th className="py-2 px-2.5">Type</th>
+                        <th className="py-2 px-2.5">ID / Entrance</th>
+                        <th className="py-2 px-2.5">Full Name</th>
+                        <th className="py-2 px-2.5">FAN / Phone</th>
+                        <th className="py-2 px-2.5">Dept & Gender</th>
+                        <th className="py-2 px-2.5">Import</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {uploadParsedRows.map((row) => (
+                        <tr key={row.id} className={row.isDuplicate ? 'bg-amber-50/50 dark:bg-amber-950/20 opacity-70' : ''}>
+                          <td className="py-1.5 px-2.5 font-mono font-bold text-sky-700 dark:text-sky-300">
+                            {row.studentCategory || 'SENIOR'}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-mono">
+                            {row.entranceId || row.studentId}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-semibold text-slate-900 dark:text-white">
+                            {row.fullName}
+                          </td>
+                          <td className="py-1.5 px-2.5 font-mono text-[10px] text-slate-600 dark:text-slate-400">
+                            {row.nationalIdFan || '-'}
+                            {row.phone ? ` • ${row.phone}` : ''}
+                          </td>
+                          <td className="py-1.5 px-2.5 text-slate-600 dark:text-slate-400">
+                            {row.departmentName} ({row.gender})
+                          </td>
+                          <td className="py-1.5 px-2.5">
+                            {row.isDuplicate ? (
+                              <span className="text-amber-700 dark:text-amber-400 font-bold">Duplicate</span>
+                            ) : (
+                              <span className="text-emerald-700 dark:text-emerald-400 font-bold">Ready</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Secondary Option: Manual CSV Text Paste */}
+            <details className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/60 dark:bg-slate-950/40">
+              <summary className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                {language === 'am' ? 'አማራጭ፡ በጽሑፍ (CSV) ቅርጸት ይለጥፉ' : 'Alternative: Paste Comma-Separated CSV Text Manually'}
+              </summary>
+              <div className="mt-3 space-y-2">
+                <textarea
+                  rows={4}
+                  value={uploadText}
+                  onChange={(e) => setUploadText(e.target.value)}
+                  placeholder={`WCU/2026/0050, Ermias Alemu Desta, ኤርሚያስ አለሙ ደስታ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Male`}
+                  className="w-full p-2.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
+                />
                 <button
                   type="button"
-                  onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-xs font-semibold cursor-pointer"
+                  onClick={() => {
+                    setUploadFileName('');
+                    setUploadParsedRows([]);
+                    setUploadText(`WCU/2026/0060, Betelhem Tefera, ቤተልሔም ተፈራ, College of Engineering and Technology, Software Engineering, Batch 2026, Semester 1, Female\nWCU/2026/0061, Kalkidan Bekele, ቃልኪዳን በቀለ, College of Business and Economics, Accounting and Finance, Batch 2026, Semester 1, Female`);
+                  }}
+                  className="text-xs text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
                 >
-                  {t('btn.cancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBulkUpload}
-                  className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded text-xs shadow-sm cursor-pointer"
-                >
-                  Parse & Import Records
+                  {language === 'am' ? 'ናሙና CSV ሙላ' : 'Insert Sample CSV Rows'}
                 </button>
               </div>
+            </details>
+
+            <div className="flex justify-end items-center space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUploadModal(false);
+                  setUploadFileName('');
+                  setUploadParsedRows([]);
+                  setUploadParseError('');
+                  setUploadSuccessMsg('');
+                }}
+                className="px-4 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {t('btn.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleBulkUpload}
+                className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg text-xs shadow-sm flex items-center space-x-1.5 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {uploadParsedRows.length > 0
+                    ? (language === 'am'
+                        ? `${uploadParsedRows.filter(r => !r.isDuplicate).length} ተማሪዎችን አስገባ`
+                        : `Import ${uploadParsedRows.filter(r => !r.isDuplicate).length} Student(s)`)
+                    : (language === 'am' ? 'መረጃውን አስገባ' : 'Import Records')}
+                </span>
+              </button>
             </div>
           </div>
         </div>

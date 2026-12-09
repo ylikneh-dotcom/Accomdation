@@ -47,6 +47,7 @@ export const StudentIdCardPanel: React.FC = () => {
   const qrPayload = JSON.stringify({
     studentId: currentUser.studentId || 'WCU/2026/0001',
     entranceId: currentUser.entranceId || undefined,
+    nationalIdFan: currentUser.nationalIdFan || undefined,
     fullName: currentUser.name,
     category: currentUser.studentCategory || 'SENIOR',
     department: currentUser.departmentName || 'Software Engineering',
@@ -325,10 +326,11 @@ export const StudentIdCardPanel: React.FC = () => {
 
                     <div>
                       <div className="text-[7.5px] font-mono uppercase text-slate-500 font-bold">
-                        Department / Program {currentUser.phone ? '• Phone' : ''}
+                        {currentUser.nationalIdFan ? 'FAN (National ID)' : 'Department / Program'} {currentUser.phone ? '• Phone' : ''}
                       </div>
-                      <div className="text-[10px] font-bold text-slate-800 truncate">
-                        {deptDisplay}{currentUser.phone ? ` • ${currentUser.phone}` : ''}
+                      <div className="text-[10px] font-bold text-slate-800 truncate font-mono">
+                        {currentUser.nationalIdFan ? currentUser.nationalIdFan : deptDisplay}
+                        {currentUser.phone ? ` • ${currentUser.phone}` : ''}
                       </div>
                     </div>
                   </div>

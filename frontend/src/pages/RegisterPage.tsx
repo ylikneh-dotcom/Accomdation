@@ -42,6 +42,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
   const [studentCategory, setStudentCategory] = useState<StudentCategory>('SENIOR');
   const [studentId, setStudentId] = useState('');
   const [entranceId, setEntranceId] = useState('');
+  const [nationalIdFan, setNationalIdFan] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [college, setCollege] = useState('');
@@ -119,12 +120,23 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
         return;
       }
     } else {
-      if (!entranceId.trim() || !fullName.trim() || !phone.trim() || !password) {
+      const fanDigits = nationalIdFan.replace(/\D/g, '');
+      if (!entranceId.trim() || !fullName.trim() || !fanDigits || !phone.trim() || !password) {
         setFeedback({
           type: 'error',
           message: language === 'am'
-            ? 'ለፍሬሽማን ወይም ሪሜዲያል ተማሪ የመግቢያ መታወቂያ (Entrance ID)፣ ሙሉ ስም፣ ስልክ ቁጥር እና የይለፍ ቃል ያስፈልጋል::'
-            : 'Entrance ID, Official Full Name, Phone Number, and Password are required.'
+            ? 'ለፍሬሽማን ወይም ሪሜዲያል ተማሪ የመግቢያ መታወቂያ (Entrance ID)፣ ሙሉ ስም፣ 16 አሃዝ ብሔራዊ መታወቂያ (FAN)፣ ስልክ ቁጥር እና የይለፍ ቃል ያስፈልጋል::'
+            : 'Entrance ID, Official Full Name, 16-Digit National ID (FAN), Phone Number, and Password are required.'
+        });
+        return;
+      }
+
+      if (fanDigits.length !== 16) {
+        setFeedback({
+          type: 'error',
+          message: language === 'am'
+            ? `ብሔራዊ መታወቂያ / FAN ትክክለኛ 16 አሃዝ ቁጥር መሆን አለበት (አሁን የገባው ${fanDigits.length}/16 አሃዝ):: `
+            : `National ID / FAN must be exactly 16 digits (currently ${fanDigits.length}/16 digits).`
         });
         return;
       }
@@ -178,6 +190,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
         studentCategory,
         studentId,
         entranceId,
+        nationalIdFan: studentCategory === 'SENIOR' ? undefined : nationalIdFan.replace(/\D/g, ''),
         fullName,
         phone: phone.trim(),
         collegeName: studentCategory === 'SENIOR' ? college : '',
@@ -511,6 +524,44 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
                 <span className="font-mono font-bold text-sky-700 dark:text-sky-300">
                   Batch {new Date().getFullYear()} • WCU/{new Date().getFullYear()}/****
                 </span>
+              </div>
+            )}
+
+            {/* Mandatory 16-Digit National ID / FAN (For Freshman & Remedial) */}
+            {(studentCategory === 'FRESHMAN' || studentCategory === 'REMEDIAL') && (
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center justify-between">
+                  <span>
+                    {language === 'am'
+                      ? 'ብሔራዊ መታወቂያ (16 አሃዝ ቁጥር / FAN)'
+                      : 'National ID (16-Digit Number / FAN)'} *
+                  </span>
+                  <span
+                    className={`text-[10px] font-mono font-bold ${
+                      nationalIdFan.replace(/\D/g, '').length === 16
+                        ? 'text-sky-600 dark:text-sky-400'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {nationalIdFan.replace(/\D/g, '').length}/16 {language === 'am' ? 'አሃዝ' : 'digits'}
+                  </span>
+                </label>
+                <div className="relative">
+                  <Fingerprint className="absolute left-3 top-3 w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={nationalIdFan}
+                    onChange={(e) => {
+                      const rawDigits = e.target.value.replace(/\D/g, '').slice(0, 16);
+                      const grouped = rawDigits.replace(/(\d{4})(?=\d)/g, '$1 ');
+                      setNationalIdFan(grouped);
+                    }}
+                    placeholder="1234 5678 9012 3456"
+                    className="w-full pl-9 pr-3 py-2.5 bg-sky-50/70 dark:bg-slate-950/80 border border-sky-300 dark:border-sky-600 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-mono tracking-wider transition"
+                    required
+                  />
+                </div>
               </div>
             )}
 

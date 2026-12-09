@@ -52,6 +52,7 @@ interface AuthContextType {
     studentCategory?: StudentCategory;
     studentId: string;
     entranceId?: string;
+    nationalIdFan?: string;
     fullName: string;
     phone?: string;
     collegeName: string;
@@ -307,6 +308,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     studentCategory?: StudentCategory;
     studentId: string;
     entranceId?: string;
+    nationalIdFan?: string;
     fullName: string;
     phone?: string;
     collegeName: string;
@@ -321,13 +323,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanName = data.fullName.trim().toLowerCase();
     const studentAvatar = data.avatar || data.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
 
-    // FRESHMAN or REMEDIAL FLOW: Verify Entrance ID + Full Name, then Auto-Generate WCU/batch/**** ID
+    // FRESHMAN or REMEDIAL FLOW: Verify Entrance ID + Full Name + 16-Digit National ID / FAN, then Auto-Generate WCU/batch/**** ID
     if (category === 'FRESHMAN' || category === 'REMEDIAL') {
       const cleanEntranceId = (data.entranceId || '').trim().toUpperCase();
+      const fanDigits = (data.nationalIdFan || '').replace(/\D/g, '');
       if (!cleanEntranceId) {
         return {
           success: false,
           message: `Please enter your official ${category === 'FRESHMAN' ? 'Freshman' : 'Remedial'} Entrance ID.`
+        };
+      }
+      if (fanDigits.length !== 16) {
+        return {
+          success: false,
+          message: 'Please enter your valid 16-digit National ID / FAN (Fayda Alias Number).'
+        };
+      }
+
+      const duplicateFanUser = allUsers.find(u => u.nationalIdFan && u.nationalIdFan === fanDigits);
+      if (duplicateFanUser) {
+        return {
+          success: false,
+          message: `Security Alert: National ID / FAN (${fanDigits}) is already linked to a registered account (${duplicateFanUser.studentId}).`
         };
       }
 
@@ -401,6 +418,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const updatedRecord: OfficialStudentRecord = {
         ...officialRecord,
         studentId: generatedStudentId,
+        nationalIdFan: fanDigits,
         collegeName: finalCollege,
         departmentName: finalDept,
         batch: finalBatch,
@@ -408,7 +426,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         status: 'VERIFIED',
         isRegistered: true,
         avatar: studentAvatar,
-        notes: `${category} verified via Entrance ID ${cleanEntranceId}; Auto-ID: ${generatedStudentId}`
+        notes: `${category} verified via Entrance ID ${cleanEntranceId} & FAN ${fanDigits}; Auto-ID: ${generatedStudentId}`
       };
 
       const newStudentUser: User = {
@@ -419,6 +437,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: 'STUDENT',
         studentId: generatedStudentId,
         entranceId: cleanEntranceId,
+        nationalIdFan: fanDigits,
         studentCategory: category,
         idCardGenerated: false,
         collegeId: finalCollege,
@@ -588,8 +607,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Super Admin Roster Management
   const addOfficialStudentsBulk = (newRecords: OfficialStudentRecord[]) => {
     setOfficialStudents(prev => {
-      const existingIds = new Set(prev.map(p => p.studentId.toUpperCase()));
-      const filtered = newRecords.filter(r => !existingIds.has(r.studentId.toUpperCase()));
+      const existingSeniorIds = new Set(
+        prev
+          .filter(p => p.studentId && p.studentId.toUpperCase() !== 'PENDING-ID')
+          .map(p => p.studentId.toUpperCase())
+      );
+      const existingEntranceIds = new Set(
+        prev
+          .filter(p => p.entranceId)
+          .map(p => p.entranceId!.toUpperCase())
+      );
+      const existingFans = new Set(
+        prev
+          .filter(p => p.nationalIdFan)
+          .map(p => p.nationalIdFan!.replace(/\D/g, ''))
+      );
+
+      const seenBatchSeniorIds = new Set<string>();
+      const seenBatchEntranceIds = new Set<string>();
+      const seenBatchFans = new Set<string>();
+
+      const filtered = newRecords.filter(r => {
+        const sid = (r.studentId || '').trim().toUpperCase();
+        const eid = (r.entranceId || '').trim().toUpperCase();
+        const fan = (r.nationalIdFan || '').replace(/\D/g, '');
+
+        if (sid && sid !== 'PENDING-ID') {
+          if (existingSeniorIds.has(sid) || seenBatchSeniorIds.has(sid)) return false;
+          seenBatchSeniorIds.add(sid);
+        }
+        if (eid) {
+          if (existingEntranceIds.has(eid) || seenBatchEntranceIds.has(eid)) return false;
+          seenBatchEntranceIds.add(eid);
+        }
+        if (fan && fan.length === 16) {
+          if (existingFans.has(fan) || seenBatchFans.has(fan)) return false;
+          seenBatchFans.add(fan);
+        }
+        return Boolean(sid && sid !== 'PENDING-ID') || Boolean(eid);
+      });
+
       return [...filtered, ...prev];
     });
     logAudit('OFFICIAL_ROSTER_BULK_IMPORT', `Super Admin imported ${newRecords.length} records into official student registry.`);
@@ -721,30 +778,212 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logAudit('STAFF_USER_UPDATED', `Admin updated staff member details: ${updated.name || id}`);
   };
 
+  const normalizeText = (val?: string) => (val || '').trim().toLowerCase();
+  const normalizeBatch = (val?: string) => (val || '').replace(/^batch\s+/i, '').trim().toLowerCase();
+
+  const resolveCollegeForDepartment = (deptName: string | undefined, deptsList: Department[]): string => {
+    if (!deptName) return '';
+    const found = deptsList.find(d => normalizeText(d.name) === normalizeText(deptName));
+    return found?.collegeName || '';
+  };
+
+  /**
+   * Strict step-by-step accommodation allocation engine:
+   * - Special Case Exception: medical/disability needs -> accessible / ground floor immediately
+   * - Step 1: Same Department + Same Batch
+   * - Step 2: Same Department (any batch)
+   * - Step 3: Same College
+   * - Step 4: Next available room in gender-matched dormitory
+   */
+  const findStepBasedAllocation = (
+    app: Pick<AccommodationApplication, 'gender' | 'college' | 'department' | 'batch' | 'specialNeeds'>,
+    roomsPool: Room[],
+    dormsPool: Dormitory[],
+    deptsPool: Department[],
+    studentsPool: OfficialStudentRecord[]
+  ) => {
+    const genderDorms = dormsPool.filter(d => d.isActive && d.genderType === app.gender);
+    const activeDorms = genderDorms.length > 0
+      ? genderDorms
+      : dormsPool.filter(d => d.isActive && d.genderType === 'MIXED');
+    const allowedDormIds = new Set((activeDorms.length > 0 ? activeDorms : dormsPool).map(d => d.id));
+
+    const eligibleRooms = roomsPool.filter(
+      r =>
+        allowedDormIds.has(r.dormitoryId) &&
+        r.status !== 'MAINTENANCE' &&
+        r.roomType !== 'PROCTOR' &&
+        r.roomType !== 'ISOLATION' &&
+        r.beds.some(b => b.status === 'AVAILABLE')
+    );
+
+    const pickBed = (room: Room, preferLower: boolean) => {
+      const available = room.beds.filter(b => b.status === 'AVAILABLE');
+      if (preferLower) {
+        const lower = available.find(b => b.bedNumber.toLowerCase().includes('lower'));
+        if (lower) return lower;
+      }
+      return available[0];
+    };
+
+    const getBedMeta = (bed: Room['beds'][number]) => {
+      const official = bed.studentId
+        ? studentsPool.find(s => s.studentId === bed.studentId)
+        : undefined;
+      const dept = bed.studentDepartment || official?.departmentName || '';
+      const batch = bed.studentBatch || official?.batch || '';
+      const college = official?.collegeName || resolveCollegeForDepartment(dept, deptsPool);
+      return { dept, batch, college };
+    };
+
+    if (eligibleRooms.length === 0) {
+      const fallbackDorm = activeDorms[0] || dormsPool[0];
+      return {
+        dormitoryId: fallbackDorm?.id || (app.gender === 'FEMALE' ? 'dorm-2' : 'dorm-1'),
+        dormitoryName: fallbackDorm?.name || (app.gender === 'FEMALE' ? 'Block 46 - Taytu Hall (Women)' : 'Block 45 - Tewodros Hall (Men)'),
+        roomNumber: app.gender === 'FEMALE' ? 'B46-101' : 'B45-103',
+        bedNumber: 'Bed 1 (Lower)',
+        score: 70,
+        reason: 'Fallback assignment: No open beds currently registered in matrix; queued for block assignment.'
+      };
+    }
+
+    // Special Case Override (bypasses Dept+Batch -> Dept -> College cascade)
+    if (app.specialNeeds) {
+      const sortedAccessible = [...eligibleRooms].sort((a, b) => {
+        const aAcc = a.roomType === 'ACCESSIBLE' ? 0 : 1;
+        const bAcc = b.roomType === 'ACCESSIBLE' ? 0 : 1;
+        if (aAcc !== bAcc) return aAcc - bAcc;
+        if (a.floorNumber !== b.floorNumber) return a.floorNumber - b.floorNumber;
+        const aLower = a.beds.some(bed => bed.status === 'AVAILABLE' && bed.bedNumber.toLowerCase().includes('lower')) ? 0 : 1;
+        const bLower = b.beds.some(bed => bed.status === 'AVAILABLE' && bed.bedNumber.toLowerCase().includes('lower')) ? 0 : 1;
+        return aLower - bLower;
+      });
+      const chosenRoom = sortedAccessible[0];
+      const chosenBed = pickBed(chosenRoom, true);
+      return {
+        dormitoryId: chosenRoom.dormitoryId,
+        dormitoryName: chosenRoom.dormitoryName,
+        roomNumber: chosenRoom.roomNumber,
+        bedNumber: chosenBed.bedNumber,
+        score: 99,
+        reason: `Special Case Override: Medical/accessibility priority placed student on Floor ${chosenRoom.floorNumber} (${chosenRoom.roomNumber}, ${chosenBed.bedNumber}).`
+      };
+    }
+
+    const targetDept = normalizeText(app.department);
+    const targetBatch = normalizeBatch(app.batch);
+    const targetCollege = normalizeText(app.college || resolveCollegeForDepartment(app.department, deptsPool));
+
+    // Step 1: Same Department AND Same Batch
+    const step1Candidates = eligibleRooms
+      .map(room => ({
+        room,
+        matches: room.beds.filter(b => {
+          if (b.status !== 'OCCUPIED') return false;
+          const meta = getBedMeta(b);
+          return (
+            Boolean(targetDept) &&
+            Boolean(targetBatch) &&
+            normalizeText(meta.dept) === targetDept &&
+            normalizeBatch(meta.batch) === targetBatch
+          );
+        }).length
+      }))
+      .filter(item => item.matches > 0)
+      .sort((a, b) => b.matches - a.matches || a.room.floorNumber - b.room.floorNumber);
+
+    if (step1Candidates.length > 0) {
+      const chosenRoom = step1Candidates[0].room;
+      const chosenBed = pickBed(chosenRoom, false);
+      return {
+        dormitoryId: chosenRoom.dormitoryId,
+        dormitoryName: chosenRoom.dormitoryName,
+        roomNumber: chosenRoom.roomNumber,
+        bedNumber: chosenBed.bedNumber,
+        score: 98,
+        reason: `Step 1 (Same Dept & Same Batch): Matched with ${app.department} batchmates (${app.batch}) in ${chosenRoom.roomNumber}.`
+      };
+    }
+
+    // Step 2: Same Department (any batch)
+    const step2Candidates = eligibleRooms
+      .map(room => ({
+        room,
+        matches: room.beds.filter(b => {
+          if (b.status !== 'OCCUPIED') return false;
+          const meta = getBedMeta(b);
+          return Boolean(targetDept) && normalizeText(meta.dept) === targetDept;
+        }).length
+      }))
+      .filter(item => item.matches > 0)
+      .sort((a, b) => b.matches - a.matches || a.room.floorNumber - b.room.floorNumber);
+
+    if (step2Candidates.length > 0) {
+      const chosenRoom = step2Candidates[0].room;
+      const chosenBed = pickBed(chosenRoom, false);
+      return {
+        dormitoryId: chosenRoom.dormitoryId,
+        dormitoryName: chosenRoom.dormitoryName,
+        roomNumber: chosenRoom.roomNumber,
+        bedNumber: chosenBed.bedNumber,
+        score: 92,
+        reason: `Step 2 (Same Department): No open room in ${app.batch}; grouped with ${app.department} peers in ${chosenRoom.roomNumber}.`
+      };
+    }
+
+    // Step 3: Same College
+    const step3Candidates = eligibleRooms
+      .map(room => ({
+        room,
+        matches: room.beds.filter(b => {
+          if (b.status !== 'OCCUPIED') return false;
+          const meta = getBedMeta(b);
+          return Boolean(targetCollege) && normalizeText(meta.college) === targetCollege;
+        }).length
+      }))
+      .filter(item => item.matches > 0)
+      .sort((a, b) => b.matches - a.matches || a.room.floorNumber - b.room.floorNumber);
+
+    if (step3Candidates.length > 0) {
+      const chosenRoom = step3Candidates[0].room;
+      const chosenBed = pickBed(chosenRoom, false);
+      return {
+        dormitoryId: chosenRoom.dormitoryId,
+        dormitoryName: chosenRoom.dormitoryName,
+        roomNumber: chosenRoom.roomNumber,
+        bedNumber: chosenBed.bedNumber,
+        score: 85,
+        reason: `Step 3 (Same College): No open ${app.department} room; grouped with fellow ${app.college || 'college'} students in ${chosenRoom.roomNumber}.`
+      };
+    }
+
+    // Step 4: Next available room (prefer empty room to start a new cohort cluster)
+    const step4Rooms = [...eligibleRooms].sort(
+      (a, b) => a.occupiedCount - b.occupiedCount || a.floorNumber - b.floorNumber || a.roomNumber.localeCompare(b.roomNumber)
+    );
+    const chosenRoom = step4Rooms[0];
+    const chosenBed = pickBed(chosenRoom, false);
+    return {
+      dormitoryId: chosenRoom.dormitoryId,
+      dormitoryName: chosenRoom.dormitoryName,
+      roomNumber: chosenRoom.roomNumber,
+      bedNumber: chosenBed.bedNumber,
+      score: 78,
+      reason: `Step 4 (New Group Room): Opened ${chosenRoom.roomNumber} for ${app.department} (${app.batch}).`
+    };
+  };
+
   // Accommodation Application
   const applyForAccommodation = (data: Omit<AccommodationApplication, 'id' | 'appliedDate' | 'status'>) => {
-    // Generate AI recommendation automatically based on department cohort and medical need
-    const isAccessibleNeeded = data.specialNeeds;
-    const targetDorm = data.gender === 'FEMALE' ? 'dorm-2' : 'dorm-1';
-    const targetDormName = data.gender === 'FEMALE' ? 'Block 46 - Taytu Hall (Women)' : 'Block 45 - Tewodros Hall (Men)';
-    const roomNum = isAccessibleNeeded ? 'B45-102' : 'B45-103';
-    const bedNum = isAccessibleNeeded ? 'Bed 2 (Lower)' : 'Bed 3 (Lower)';
+    const recommendation = findStepBasedAllocation(data, rooms, dormitories, departments, officialStudents);
 
     const newApp: AccommodationApplication = {
       ...data,
       id: `app-${Date.now()}`,
       appliedDate: new Date().toISOString().split('T')[0],
       status: 'AI_RECOMMENDED',
-      aiRecommendation: {
-        dormitoryId: targetDorm,
-        dormitoryName: targetDormName,
-        roomNumber: roomNum,
-        bedNumber: bedNum,
-        score: isAccessibleNeeded ? 99 : 94,
-        reason: isAccessibleNeeded
-          ? 'Special medical/mobility priority: Allocated accessible ground-floor lower bed in Room 102.'
-          : `Peer cohort grouping: Matched with ${data.department} classmates from ${data.batch}.`
-      }
+      aiRecommendation: recommendation
     };
 
     setApplications(prev => [newApp, ...prev]);
@@ -753,6 +992,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Allocate bed to student
   const allocateBed = (applicationId: string, dormName: string, roomNumber: string, bedNumber: string) => {
+    const targetApp = applications.find(a => a.id === applicationId);
+
     setApplications(prev => prev.map(app =>
       app.id === applicationId
         ? {
@@ -768,15 +1009,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Update Room & Bed occupancy in visual matrix
     setRooms(prev => prev.map(room => {
       if (room.roomNumber === roomNumber) {
-        const app = applications.find(a => a.id === applicationId);
         const updatedBeds = room.beds.map(bed => {
           if (bed.bedNumber === bedNumber) {
             return {
               ...bed,
               status: 'OCCUPIED' as const,
-              studentId: app?.studentIdNumber,
-              studentName: app?.studentName,
-              studentDepartment: app?.department,
+              studentId: targetApp?.studentIdNumber,
+              studentName: targetApp?.studentName,
+              studentDepartment: targetApp?.department,
+              studentBatch: targetApp?.batch,
               assignedDate: new Date().toISOString().split('T')[0]
             };
           }
@@ -805,26 +1046,85 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     logAudit('BED_ALLOCATED', `Bed ${bedNumber} in ${roomNumber} allocated to application ${applicationId}`);
   };
 
-  // Run AI batch auto-allocation
+  // Run AI batch auto-allocation following strict step-by-step hierarchy
   const runAiAutoAllocation = () => {
     let count = 0;
-    setApplications(prev => prev.map(app => {
-      if (app.status === 'PENDING' || app.status === 'AI_RECOMMENDED') {
-        count++;
-        const rec = app.aiRecommendation;
+    const today = new Date().toISOString().split('T')[0];
+
+    // Clone working room & bed pool so sequential placements group incoming peers dynamically
+    const workingRooms: Room[] = rooms.map(r => ({
+      ...r,
+      beds: r.beds.map(b => ({ ...b }))
+    }));
+
+    // Prioritize Special Case applications first, then standard applications
+    const pendingApps = applications.filter(a => a.status === 'PENDING' || a.status === 'AI_RECOMMENDED');
+    const orderedPending = [...pendingApps].sort((a, b) => Number(b.specialNeeds) - Number(a.specialNeeds));
+
+    const allocatedResults = new Map<string, { rec: NonNullable<AccommodationApplication['aiRecommendation']>; }>();
+
+    for (const app of orderedPending) {
+      const rec = findStepBasedAllocation(app, workingRooms, dormitories, departments, officialStudents);
+      allocatedResults.set(app.id, { rec });
+      count++;
+
+      // Occupy the assigned bed in workingRooms so subsequent batchmates/deptmates join the same room
+      const roomIdx = workingRooms.findIndex(r => r.roomNumber === rec.roomNumber);
+      if (roomIdx !== -1) {
+        const room = workingRooms[roomIdx];
+        const bedIdx = room.beds.findIndex(b => b.bedNumber === rec.bedNumber && b.status === 'AVAILABLE');
+        if (bedIdx !== -1) {
+          room.beds[bedIdx] = {
+            ...room.beds[bedIdx],
+            status: 'OCCUPIED',
+            studentId: app.studentIdNumber,
+            studentName: app.studentName,
+            studentDepartment: app.department,
+            studentBatch: app.batch,
+            assignedDate: today
+          };
+          const occupiedCount = room.beds.filter(b => b.status === 'OCCUPIED').length;
+          room.occupiedCount = occupiedCount;
+          room.status = occupiedCount >= room.capacity ? 'FULL' : 'AVAILABLE';
+        }
+      }
+    }
+
+    setApplications(prev =>
+      prev.map(app => {
+        const res = allocatedResults.get(app.id);
+        if (!res) return app;
         return {
           ...app,
           status: 'ALLOCATED',
-          allocatedDorm: rec ? rec.dormitoryName : 'Block 45 - Tewodros Hall (Men)',
-          allocatedRoom: rec ? rec.roomNumber : 'B45-103',
-          allocatedBed: rec ? rec.bedNumber : 'Bed 3 (Lower)'
+          aiRecommendation: res.rec,
+          allocatedDorm: res.rec.dormitoryName,
+          allocatedRoom: res.rec.roomNumber,
+          allocatedBed: res.rec.bedNumber
         };
-      }
-      return app;
-    }));
+      })
+    );
 
-    logAudit('AI_BATCH_ALLOCATION_RUN', `AI Smart Allocation completed for ${count} student applications.`);
-    return { count, message: `AI successfully allocated ${count} eligible students to optimal rooms.` };
+    setRooms(workingRooms);
+
+    // Sync dormitory occupied bed counts from workingRooms
+    setDormitories(prev =>
+      prev.map(dorm => {
+        const dormRooms = workingRooms.filter(r => r.dormitoryId === dorm.id);
+        if (dormRooms.length === 0) return dorm;
+        const roomOccupiedSum = dormRooms.reduce((sum, r) => sum + r.occupiedCount, 0);
+        return {
+          ...dorm,
+          occupiedBeds: Math.max(dorm.occupiedBeds, roomOccupiedSum)
+        };
+      })
+    );
+
+    logAudit('AI_BATCH_ALLOCATION_RUN', `Step-by-step AI Smart Allocation completed for ${count} student applications.`);
+    return {
+      count,
+      message: `Allocated ${count} student(s) following Special Case -> Step 1 (Same Dept & Batch) -> Step 2 (Same Dept) -> Step 3 (Same College) rules.`
+    };
   };
 
   // Maintenance Complaint

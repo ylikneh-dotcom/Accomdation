@@ -421,54 +421,86 @@ export const AccommodationDashboard: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  {language === 'am' ? 'የአይ-ምደባ ሞተር ፖሊሲና መስፈርቶች' : 'AI Smart Placement Criteria & Optimization Model'}
+                  {language === 'am' ? 'በቅደም ተከተል የሚሰራ የአይ-ምደባ ፖሊሲ' : 'Step-by-Step AI Dormitory Placement Policy'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {language === 'am' ? 'የአልጋ ምደባ ቅድሚያዎችን፣ የክፍል ስምምነትንና የጤና ሁኔታዎችን በራስ-ሰር ያመቻቻል::' : 'Automated multi-factor constraint satisfaction engine for student housing.'}
+                  {language === 'am'
+                    ? 'ከልዩ ፍላጎት (Special Case) በቀር ምደባው በቅደም ተከተል ይሄዳል፡ 1ኛ የአንድ ዲፓርትመንትና ባች → 2ኛ የአንድ ዲፓርትመንት → 3ኛ የአንድ ኮሌጅ::'
+                    : 'Strict gender-segregated cascade (except special cases): Step 1 Same Dept & Batch → Step 2 Same Dept → Step 3 Same College.'}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/70 dark:from-sky-950/60 dark:to-slate-950 border-2 border-sky-200 dark:border-sky-500/30 shadow-sm">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የጤና / ልዩ ፍላጎት' : 'Accessibility & Medical'}</div>
-                <div className="text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">100%</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">{language === 'am' ? '1ኛ ፎቅ (Ground Floor) ቅድሚያ' : 'Strict ground floor prioritization'}</div>
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100/80 dark:from-sky-950/60 dark:to-slate-950 border-2 border-sky-300 dark:border-sky-500/40 shadow-sm">
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-300">
+                  {language === 'am' ? 'ልዩ ሁኔታ (ቅድሚያ)' : 'Special Case Override'}
+                </div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {language === 'am' ? 'የጤና / ልዩ ፍላጎት' : 'Accessibility & Medical'}
+                </div>
+                <div className="text-2xl font-black text-sky-600 dark:text-sky-400 mt-1">Priority 0</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">
+                  {language === 'am' ? 'የ1ኛ ፎቅ (Ground Floor) ቅድሚያ ከደረጃ ውጪ' : 'Immediate Ground / Accessible bed bypasses step queue'}
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-50 to-sky-100/70 dark:from-cyan-950/60 dark:to-slate-950 border-2 border-sky-200 dark:border-sky-500/30 shadow-sm">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የአካዳሚክ ባች አንድነት' : 'Batch & Cohort Unity'}</div>
-                <div className="text-2xl font-black text-sky-600 dark:text-cyan-400 mt-1">95%</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">{language === 'am' ? 'የአንድ ባች ተማሪዎች አብረው ይመደባሉ' : 'Same academic entry year grouping'}</div>
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-cyan-50/70 dark:from-sky-950/60 dark:to-slate-950 border-2 border-sky-200 dark:border-sky-500/30 shadow-sm">
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  {language === 'am' ? 'ደረጃ 1' : 'Step 1'}
+                </div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {language === 'am' ? 'ተመሳሳይ ዲፓርትመንትና ባች' : 'Same Dept + Same Batch'}
+                </div>
+                <div className="text-2xl font-black text-sky-600 dark:text-cyan-400 mt-1">Tier 1</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">
+                  {language === 'am' ? 'የአንድ ክፍል ባች አጋሮችን መጀመሪያ ያገናኛል' : 'First matches roommates in identical department & entry year'}
+                </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-sky-100/70 dark:from-blue-950/60 dark:to-slate-950 border-2 border-sky-200 dark:border-sky-500/30 shadow-sm">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የዲፓርትመንት ቅርበት' : 'Department Proximity'}</div>
-                <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1">85%</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">{language === 'am' ? 'የጥናት አጋዥነትን ለማጎልበት' : 'Shared curriculum peer study rooms'}</div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  {language === 'am' ? 'ደረጃ 2' : 'Step 2'}
+                </div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {language === 'am' ? 'ተመሳሳይ ዲፓርትመንት' : 'Same Department'}
+                </div>
+                <div className="text-2xl font-black text-sky-600 dark:text-blue-400 mt-1">Tier 2</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">
+                  {language === 'am' ? 'ባች ሲሞላ ወደ ተመሳሳይ ዲፓርትመንት ይሸጋገራል' : 'Steps to same department across batches when Step 1 is full'}
+                </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-blue-100/70 dark:from-sky-950/60 dark:to-slate-950 border-2 border-sky-200 dark:border-sky-500/30 shadow-sm">
-                <div className="text-xs font-bold text-slate-900 dark:text-white">{language === 'am' ? 'የፆታ ህንፃ መለያየት' : 'Gender Segregation'}</div>
-                <div className="text-2xl font-black text-sky-700 dark:text-sky-400 mt-1">100%</div>
-                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">{language === 'am' ? 'ብሎክ 45 ወንዶች / ብሎክ 46 ሴቶች' : 'Strict male / female block allocation'}</div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                  {language === 'am' ? 'ደረጃ 3' : 'Step 3'}
+                </div>
+                <div className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
+                  {language === 'am' ? 'ተመሳሳይ ኮሌጅ' : 'Same College'}
+                </div>
+                <div className="text-2xl font-black text-sky-700 dark:text-sky-400 mt-1">Tier 3</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">
+                  {language === 'am' ? 'ዲፓርትመንት ሲሞላ ወደ ተመሳሳይ ኮሌጅ ይመደባል' : 'Steps to sibling departments in the same college before opening empty rooms'}
+                </div>
               </div>
             </div>
 
             {/* Run Auto-Allocation Trigger */}
-            <div className="p-5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-transparent border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4">
+            <div className="p-5 rounded-xl bg-gradient-to-r from-sky-500/10 via-sky-400/10 to-transparent border border-sky-300 dark:border-sky-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4">
               <div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {language === 'am' ? 'አይ-አልጎሪዝምን አሁን አስጀምር' : 'Trigger Automated AI Engine'}
+                  {language === 'am' ? 'አይ-አልጎሪዝምን አሁን አስጀምር' : 'Trigger Step-by-Step AI Placement'}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {language === 'am' ? 'ሁሉንም ያልተመደቡ ተማሪዎች ከነፃ አልጋዎች ጋር በጥምረት ይመድባል::' : 'Processes all pending official student applications and matches optimal bed placement.'}
+                  {language === 'am'
+                    ? 'ሁሉንም ያልተመደቡ ተማሪዎች በልዩ ሁኔታ → ዲፓርትመንት+ባች → ዲፓርትመንት → ኮሌጅ ቅደም ተከተል ይመድባል::'
+                    : 'Processes pending applications in order: Special Case → Same Dept & Batch → Same Dept → Same College.'}
                 </p>
               </div>
 
               <button
                 onClick={handleBatchAI}
-                className="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-xl text-xs sm:text-sm flex items-center space-x-2 transition shadow-lg shadow-emerald-500/25 cursor-pointer shrink-0"
+                className="px-5 py-3 bg-sky-600 hover:bg-sky-500 text-white font-extrabold rounded-xl text-xs sm:text-sm flex items-center space-x-2 transition shadow-lg shadow-sky-500/25 cursor-pointer shrink-0"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{language === 'am' ? 'በአይ በጅምላ መድብ' : 'Execute Full AI Placement'}</span>

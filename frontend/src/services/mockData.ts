@@ -477,6 +477,74 @@ export const INITIAL_ROOMS: Room[] = [
       { id: 'b-201-3', roomId: 'room-201', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2025/0112', studentName: 'Natnael Girma', studentDepartment: 'Economics', studentBatch: '2023' },
       { id: 'b-201-4', roomId: 'room-201', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
+  },
+  {
+    id: 'room-202',
+    dormitoryId: 'dorm-1',
+    dormitoryName: 'Block 45 - Tewodros Hall (Men)',
+    roomNumber: 'B45-202',
+    floorNumber: 2,
+    capacity: 4,
+    occupiedCount: 0,
+    roomType: 'STANDARD',
+    status: 'AVAILABLE',
+    beds: [
+      { id: 'b-202-1', roomId: 'room-202', bedNumber: 'Bed 1 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-202-2', roomId: 'room-202', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
+      { id: 'b-202-3', roomId: 'room-202', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-202-4', roomId: 'room-202', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
+    ]
+  },
+  {
+    id: 'room-46-101',
+    dormitoryId: 'dorm-2',
+    dormitoryName: 'Block 46 - Taytu Hall (Women)',
+    roomNumber: 'B46-101',
+    floorNumber: 1,
+    capacity: 4,
+    occupiedCount: 2,
+    roomType: 'ACCESSIBLE',
+    status: 'AVAILABLE',
+    beds: [
+      { id: 'b-46-101-1', roomId: 'room-46-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0002', studentName: 'Tigist Hailegiorgis Mekonnen', studentDepartment: 'Medicine (MD)', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-101-2', roomId: 'room-46-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0041', studentName: 'Hanna Bekele Tadesse', studentDepartment: 'Nursing', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-101-3', roomId: 'room-46-101', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-46-101-4', roomId: 'room-46-101', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
+    ]
+  },
+  {
+    id: 'room-46-102',
+    dormitoryId: 'dorm-2',
+    dormitoryName: 'Block 46 - Taytu Hall (Women)',
+    roomNumber: 'B46-102',
+    floorNumber: 1,
+    capacity: 4,
+    occupiedCount: 1,
+    roomType: 'STANDARD',
+    status: 'AVAILABLE',
+    beds: [
+      { id: 'b-46-102-1', roomId: 'room-46-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0004', studentName: 'Meron Tadesse Ayele', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-102-2', roomId: 'room-46-102', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
+      { id: 'b-46-102-3', roomId: 'room-46-102', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-46-102-4', roomId: 'room-46-102', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
+    ]
+  },
+  {
+    id: 'room-46-201',
+    dormitoryId: 'dorm-2',
+    dormitoryName: 'Block 46 - Taytu Hall (Women)',
+    roomNumber: 'B46-201',
+    floorNumber: 2,
+    capacity: 4,
+    occupiedCount: 0,
+    roomType: 'STANDARD',
+    status: 'AVAILABLE',
+    beds: [
+      { id: 'b-46-201-1', roomId: 'room-46-201', bedNumber: 'Bed 1 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-46-201-2', roomId: 'room-46-201', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
+      { id: 'b-46-201-3', roomId: 'room-46-201', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
+      { id: 'b-46-201-4', roomId: 'room-46-201', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
+    ]
   }
 ];
 
@@ -492,7 +560,6 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
     batch: 'Batch 2024',
     semester: 'Semester 1',
     specialNeeds: false,
-    preferredFloor: '1st Floor',
     emergencyContact: '+251 911 223344 (Kebede Tadesse - Father)',
     appliedDate: '2024-10-02',
     status: 'ALLOCATED',
@@ -519,7 +586,6 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
     batch: 'Batch 2023',
     semester: 'Semester 2',
     specialNeeds: false,
-    preferredFloor: '2nd Floor',
     emergencyContact: '+251 922 889900 (Getachew Bekele)',
     appliedDate: '2024-10-04',
     status: 'AI_RECOMMENDED',
@@ -544,7 +610,6 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
     semester: 'Semester 1',
     specialNeeds: true,
     specialNeedsDescription: 'Physical mobility assistance (requires ground floor lower bunk).',
-    preferredFloor: 'Ground/1st Floor',
     emergencyContact: '+251 933 112233 (Sister)',
     appliedDate: '2024-10-05',
     status: 'PENDING',

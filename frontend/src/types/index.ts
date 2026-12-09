@@ -17,6 +17,7 @@ export interface User {
   role: UserRole;
   studentId?: string;
   entranceId?: string;
+  nationalIdFan?: string;
   studentCategory?: StudentCategory;
   idCardGenerated?: boolean;
   idCardGeneratedAt?: string;
@@ -38,9 +39,11 @@ export interface OfficialStudentRecord {
   id: string;
   studentId: string;
   entranceId?: string;
+  nationalIdFan?: string;
   studentCategory?: StudentCategory;
   fullName: string;
   amharicName?: string;
+  phone?: string;
   collegeName: string;
   departmentName: string;
   batch: string;
@@ -140,7 +143,6 @@ export interface AccommodationApplication {
   semester: string;
   specialNeeds: boolean;
   specialNeedsDescription?: string;
-  preferredFloor?: string;
   emergencyContact: string;
   appliedDate: string;
   status: 'PENDING' | 'AI_RECOMMENDED' | 'APPROVED' | 'ALLOCATED' | 'REJECTED';
