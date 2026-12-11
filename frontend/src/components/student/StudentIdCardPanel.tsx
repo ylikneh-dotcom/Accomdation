@@ -231,14 +231,14 @@ export const StudentIdCardPanel: React.FC = () => {
             {/* ==================== */}
             {/* FRONT PAGE (CR80)    */}
             {/* ==================== */}
-            <div className="space-y-2 flex flex-col items-center">
-              <span className="no-print text-xs font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+            <div className="w-full space-y-2 flex flex-col items-center">
+              <span className="no-print text-xs font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300 text-center">
                 {language === 'am' ? 'የፊት ገጽ (Front Page — 85.60 × 53.98 mm)' : 'Front Page — ISO CR80 (85.60 × 53.98 mm)'}
               </span>
 
               {/* Exact CR80 Aspect Ratio Card (85.6 / 53.98 ≈ 1.5858) */}
               <div
-                className="cr80-card relative w-[380px] max-w-full aspect-[85.6/53.98] rounded-2xl overflow-hidden shadow-2xl border-2 border-sky-400 bg-gradient-to-br from-sky-50 via-white to-sky-100 text-slate-900 flex flex-col justify-between select-none"
+                className="cr80-card relative w-full max-w-[380px] aspect-[85.6/53.98] rounded-2xl overflow-hidden shadow-2xl border-2 border-sky-400 bg-gradient-to-br from-sky-50 via-white to-sky-100 text-slate-900 flex flex-col justify-between select-none"
               >
                 {/* Top Header Strip */}
                 <div className="bg-gradient-to-r from-[#0284C7] via-[#0EA5E9] to-[#38BDF8] px-3.5 py-2 flex items-center justify-between text-white shadow-sm">
@@ -347,14 +347,14 @@ export const StudentIdCardPanel: React.FC = () => {
             {/* ==================== */}
             {/* BACK PAGE (CR80)     */}
             {/* ==================== */}
-            <div className="space-y-2 flex flex-col items-center">
-              <span className="no-print text-xs font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">
+            <div className="w-full space-y-2 flex flex-col items-center">
+              <span className="no-print text-xs font-mono font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300 text-center">
                 {language === 'am' ? 'የጀርባ ገጽ (Back Page — 85.60 × 53.98 mm)' : 'Back Page — ISO CR80 (85.60 × 53.98 mm)'}
               </span>
 
               {/* Exact CR80 Aspect Ratio Back Card */}
               <div
-                className="cr80-card relative w-[380px] max-w-full aspect-[85.6/53.98] rounded-2xl overflow-hidden shadow-2xl border-2 border-sky-400 bg-gradient-to-br from-white via-sky-50 to-sky-100 text-slate-900 flex flex-col justify-between select-none"
+                className="cr80-card relative w-full max-w-[380px] aspect-[85.6/53.98] rounded-2xl overflow-hidden shadow-2xl border-2 border-sky-400 bg-gradient-to-br from-white via-sky-50 to-sky-100 text-slate-900 flex flex-col justify-between select-none"
               >
                 {/* Magnetic / Security Header Strip */}
                 <div className="bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#38BDF8] h-7 px-3.5 flex items-center justify-between text-white">

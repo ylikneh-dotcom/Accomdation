@@ -38,26 +38,26 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
     <header className="sticky top-0 z-50 bg-sky-50/95 dark:bg-[#060D1E]/95 backdrop-blur-md border-b-2 border-sky-200 dark:border-sky-500/30 shadow-sm transition-colors duration-200 relative">
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
       {/* Single Sleek Navbar Row */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
         
         {/* Brand Logo & Required Institutional Title */}
         <div 
           onClick={onNavigateHome}
-          className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer group select-none min-w-0"
+          className="flex items-center space-x-2 sm:space-x-3 cursor-pointer group select-none flex-1 min-w-0 overflow-hidden"
           title={language === 'am' ? 'ወደ ዋናው ገጽ ይመለሱ' : 'Return to Home'}
         >
           <div className="p-0.5 rounded-full bg-sky-100 dark:bg-sky-950 border-2 border-sky-400 shadow-md shrink-0 group-hover:scale-105 transition duration-200">
             <img 
               src="/assets/images/wachemo_logo.jpg" 
               alt="Wachemo University Logo" 
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
             />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight truncate">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <h1 className="text-xs sm:text-base md:text-lg font-black tracking-tight text-slate-900 dark:text-white leading-tight truncate">
               {language === 'am' ? 'ዋቸሞ ዩኒቨርሲቲ' : 'Wachemo University'}
             </h1>
-            <p className="text-[10px] sm:text-xs font-semibold text-cyan-700 dark:text-cyan-400 tracking-tight leading-tight truncate">
+            <p className="hidden sm:block text-[10px] sm:text-xs font-semibold text-cyan-700 dark:text-cyan-400 tracking-tight leading-tight truncate">
               {language === 'am' 
                 ? 'በአይ-የተደገፈ የተማሪዎች ማደሪያና የቋሚ ንብረት አስተዳደር ሲስተም' 
                 : 'AI-Powered University Accommodation and Property Management System'}
@@ -66,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
         </div>
 
         {/* Right Side Controls: Only Single Language Switcher, Theme Toggle, Session Action */}
-        <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           
           {/* Language Toggle: Only ONE language displayed (EN or AM) at a time per user requirement */}
           <button

@@ -166,7 +166,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [properties, setProperties] = useState<Property[]>(() => {
     const saved = localStorage.getItem('wu_properties');
-    return saved ? JSON.parse(saved) : INITIAL_PROPERTIES;
+    if (!saved) return INITIAL_PROPERTIES;
+    const parsed: Property[] = JSON.parse(saved);
+    const seedMap = new Map(INITIAL_PROPERTIES.map(p => [p.id, p]));
+    return parsed.map(item => {
+      const seed = seedMap.get(item.id);
+      if (seed && !item.imageUrl && (!item.images || item.images.length === 0)) {
+        return { ...item, imageUrl: seed.imageUrl, images: seed.images };
+      }
+      return item;
+    });
   });
 
   const [complaints, setComplaints] = useState<MaintenanceComplaint[]>(() => {
@@ -270,9 +279,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    // Check password: match stored password or fallback 'password123'
-    const expectedPass = matched.password || 'password123';
-    if (cleanPass && cleanPass !== expectedPass && cleanPass !== 'password123') {
+    // Check password: if custom password exists on user record, enforce it strictly; otherwise allow default demo password 'password123'
+    if (matched.password) {
+      if (cleanPass !== matched.password) {
+        return {
+          success: false,
+          message: 'Incorrect password. Please try again.'
+        };
+      }
+    } else if (cleanPass && cleanPass !== 'password123') {
       return {
         success: false,
         message: 'Incorrect password. Please try again.'

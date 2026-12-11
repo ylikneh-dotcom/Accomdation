@@ -185,6 +185,8 @@ export interface Property {
   serialNumber?: string;
   assignedTo?: string;
   remarks?: string;
+  imageUrl?: string;
+  images?: string[];
 }
 
 export interface MaintenanceComplaint {

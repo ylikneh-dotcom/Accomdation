@@ -182,23 +182,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
       {/* ========================================================= */}
       <nav className="sticky top-0 z-40 bg-sky-50/95 dark:bg-[#060D1E]/95 backdrop-blur-md border-b-2 border-sky-200 dark:border-sky-500/30 shadow-sm transition-colors duration-200 relative">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-[70px]">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 min-h-[60px] sm:h-[70px] py-1.5">
 
             {/* Left: University Logo & Institutional Title */}
-            <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+            <div className="flex items-center space-x-2 sm:space-x-3 flex-1 min-w-0 overflow-hidden">
               <div className="p-0.5 rounded-full bg-sky-100 dark:bg-sky-950 border-2 border-sky-400 shadow-md shrink-0">
                 <img
                   src="/assets/images/wachemo_logo.jpg"
                   alt="Wachemo Logo"
-                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
+                  className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
                 />
               </div>
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight truncate">
+              <div className="min-w-0 hidden min-[420px]:block">
+                <h1 className="text-xs sm:text-base font-black text-slate-900 dark:text-white leading-tight truncate">
                   {language === 'am' ? 'ዋቸሞ ዩኒቨርሲቲ' : 'Wachemo University'}
                 </h1>
-                <p className="text-[10px] sm:text-xs font-semibold text-blue-600 dark:text-cyan-400 leading-tight truncate">
+                <p className="hidden md:block text-[10px] sm:text-xs font-semibold text-blue-600 dark:text-cyan-400 leading-tight truncate">
                   {language === 'am'
                     ? 'በአይ-የተደገፈ የተማሪዎች ማደሪያና የቋሚ ንብረት አስተዳደር ሲስተም'
                     : 'AI-Powered University Accommodation and Property Management System'}
@@ -207,7 +207,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
             </div>
 
             {/* Right: AI Assistant, Theme Toggle, Language Switcher, Sign In, Register */}
-            <div className="flex items-center space-x-2 sm:space-x-2.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
               {/* Ask AI Assistant Button in Navbar */}
               <button
                 onClick={() => setShowAiModal(true)}
@@ -221,38 +221,38 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
               {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}
-                className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 cursor-pointer transition-colors"
+                className="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 cursor-pointer transition-colors"
                 title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label="Toggle Theme"
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
+                {theme === 'dark' ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />}
               </button>
 
               {/* Language Switcher */}
               <button
                 onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}
-                className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-cyan-500/30 shadow-sm cursor-pointer transition-all"
+                className="flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-cyan-500/30 shadow-sm cursor-pointer transition-all"
                 title={language === 'en' ? 'Switch to Amharic (አማርኛ)' : 'Switch to English'}
               >
-                <Globe className="w-3.5 h-3.5 text-blue-500 dark:text-cyan-400" />
+                <Globe className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-500 dark:text-cyan-400" />
                 <span className="font-mono">{language === 'en' ? 'EN' : 'አማ'}</span>
               </button>
 
               {/* Sign In Button */}
               <button
                 onClick={onNavigateToLogin}
-                className="flex items-center space-x-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 dark:bg-sky-950/80 dark:hover:bg-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-500/40 shadow-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-95"
+                className="flex items-center space-x-1 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 dark:bg-sky-950/80 dark:hover:bg-sky-900 dark:text-sky-200 border border-sky-300 dark:border-sky-500/40 shadow-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-95 whitespace-nowrap"
               >
-                <LogIn className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <LogIn className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                 <span>{language === 'am' ? 'ግባ' : 'Sign In'}</span>
               </button>
 
               {/* Register Button */}
               <button
                 onClick={onNavigateToRegister}
-                className="flex items-center space-x-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md shadow-sky-500/25 transition-all cursor-pointer hover:scale-[1.02] active:scale-95"
+                className="flex items-center space-x-1 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-sm font-bold bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md shadow-sky-500/25 transition-all cursor-pointer hover:scale-[1.02] active:scale-95 whitespace-nowrap"
               >
-                <UserPlus className="w-3.5 h-3.5" />
+                <UserPlus className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                 <span>{language === 'am' ? 'ተመዝገብ' : 'Register'}</span>
               </button>
             </div>
@@ -287,24 +287,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
           <div className="absolute inset-0 bg-gradient-to-r from-[#002B66] via-[#0047AB]/90 via-35% to-transparent to-55% pointer-events-none" />
         </div>
 
-        {/* Manual Slideshow Left / Right Arrows */}
+        {/* Manual Slideshow Left / Right Arrows (Desktop/Tablet only so they never overlap mobile text) */}
         <button
           onClick={prevSlide}
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-full bg-white/80 hover:bg-white text-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900 dark:text-white backdrop-blur-md shadow-lg transition-all cursor-pointer hover:scale-110"
+          className="hidden md:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-white/80 hover:bg-white text-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900 dark:text-white backdrop-blur-md shadow-lg transition-all cursor-pointer hover:scale-110"
           aria-label="Previous Slide"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <button
           onClick={nextSlide}
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-full bg-white/80 hover:bg-white text-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900 dark:text-white backdrop-blur-md shadow-lg transition-all cursor-pointer hover:scale-110"
+          className="hidden md:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-white/80 hover:bg-white text-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900 dark:text-white backdrop-blur-md shadow-lg transition-all cursor-pointer hover:scale-110"
           aria-label="Next Slide"
         >
           <ChevronRight className="w-5 h-5" />
         </button>
 
         {/* Left-Aligned Hero Text Overlay */}
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 py-16 sm:py-20">
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-5 sm:px-10 md:px-16 lg:px-20 pt-10 pb-24 sm:py-20">
           <div className="max-w-2xl text-left">
             
             {/* University Title (Large) */}
@@ -351,8 +351,15 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
           </div>
         </div>
 
-        {/* Bottom Slideshow Indicator Dots */}
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center space-x-2 bg-black/40 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20">
+        {/* Bottom Slideshow Controls: Includes Prev/Next Arrows on Mobile away from Floating AI FAB */}
+        <div className="absolute bottom-5 left-5 md:left-1/2 md:-translate-x-1/2 z-20 flex items-center space-x-2 bg-black/45 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20">
+          <button
+            onClick={prevSlide}
+            className="md:hidden p-1 text-white/85 hover:text-white cursor-pointer"
+            aria-label="Previous Slide"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
           {CAMPUS_SLIDES.map((_, idx) => (
             <button
               key={idx}
@@ -365,6 +372,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
               aria-label={`Slide ${idx + 1}`}
             />
           ))}
+          <button
+            onClick={nextSlide}
+            className="md:hidden p-1 text-white/85 hover:text-white cursor-pointer"
+            aria-label="Next Slide"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       </section>
 

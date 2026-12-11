@@ -41,10 +41,15 @@ import {
   PieChart as PieChartIcon,
   Camera,
   Eye,
+  EyeOff,
+  Lock,
   CheckCircle2,
   Image as ImageIcon,
   FileCheck,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Filter,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import {
   BarChart,
@@ -97,10 +102,20 @@ export const SuperAdminDashboard: React.FC = () => {
   const [showListsMenu, setShowListsMenu] = useState(false);
   const [distributionSemester, setDistributionSemester] = useState('This Semester');
 
-  // Search & Filter for Official Student Roster
+  // Search, Multi-Classification & Pagination for Large Official Student Roster
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCollege, setFilterCollege] = useState('ALL');
+  const [filterDept, setFilterDept] = useState('ALL');
+  const [filterBatch, setFilterBatch] = useState('ALL');
+  const [filterCategory, setFilterCategory] = useState<'ALL' | StudentCategory>('ALL');
+  const [filterGender, setFilterGender] = useState<'ALL' | 'MALE' | 'FEMALE'>('ALL');
+  const [filterSemester, setFilterSemester] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [filterAccount, setFilterAccount] = useState<'ALL' | 'REGISTERED' | 'UNREGISTERED'>('ALL');
+  const [rosterGroupBy, setRosterGroupBy] = useState<'NONE' | 'COLLEGE' | 'DEPARTMENT' | 'BATCH' | 'CATEGORY'>('NONE');
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterPageSize, setRosterPageSize] = useState(25);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   // Manual Add Student Modal State
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
@@ -148,12 +163,14 @@ export const SuperAdminDashboard: React.FC = () => {
   // Edit Department Modal
   const [editingDept, setEditingDept] = useState<Department | null>(null);
 
-  // Staff Management State (Mandatory Photo & Phone)
+  // Staff Management State (Mandatory Photo, Phone & Password)
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
   const [staffName, setStaffName] = useState('');
   const [staffNameAm, setStaffNameAm] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPhone, setStaffPhone] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [staffPhoto, setStaffPhoto] = useState('');
   const [staffPhotoError, setStaffPhotoError] = useState('');
   const staffPhotoInputRef = React.useRef<HTMLInputElement>(null);
@@ -183,6 +200,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   // Edit Staff Modal State
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
+  const [editStaffPassword, setEditStaffPassword] = useState('');
 
   // Quick Notification Toast
   const [toastMsg, setToastMsg] = useState('');
@@ -221,18 +239,110 @@ export const SuperAdminDashboard: React.FC = () => {
     return language === 'am' ? dept.amharicName : dept.name;
   };
 
-  // Filtered Students
+  // Dynamic Classification Options for Large Student Rosters
+  const rosterCollegeOptions = Array.from(
+    new Set([
+      ...colleges.map(c => c.name),
+      ...officialStudents.map(s => s.collegeName).filter(Boolean)
+    ])
+  ).sort();
+
+  const rosterDepartmentOptions = Array.from(
+    new Set([
+      ...departments
+        .filter(d => filterCollege === 'ALL' || d.collegeName === filterCollege)
+        .map(d => d.name),
+      ...officialStudents
+        .filter(s => filterCollege === 'ALL' || s.collegeName === filterCollege)
+        .map(s => s.departmentName)
+        .filter(Boolean)
+    ])
+  ).sort();
+
+  const rosterBatchOptions = Array.from(
+    new Set(officialStudents.map(s => s.batch).filter(Boolean))
+  ).sort();
+
+  const rosterSemesterOptions = Array.from(
+    new Set(officialStudents.map(s => s.semester).filter(Boolean))
+  ).sort();
+
+  // Filtered Students across all classifications
   const filteredStudents = officialStudents.filter(s => {
-    const query = searchQuery.toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     const matchesSearch =
+      !query ||
       s.fullName.toLowerCase().includes(query) ||
-      (s.amharicName && s.amharicName.includes(query)) ||
+      (s.amharicName && s.amharicName.toLowerCase().includes(query)) ||
       s.studentId.toLowerCase().includes(query) ||
-      s.departmentName.toLowerCase().includes(query);
+      (s.entranceId && s.entranceId.toLowerCase().includes(query)) ||
+      (s.nationalIdFan && s.nationalIdFan.toLowerCase().includes(query)) ||
+      (s.phone && s.phone.toLowerCase().includes(query)) ||
+      s.departmentName.toLowerCase().includes(query) ||
+      s.collegeName.toLowerCase().includes(query);
     const matchesCollege = filterCollege === 'ALL' || s.collegeName === filterCollege;
+    const matchesDept = filterDept === 'ALL' || s.departmentName === filterDept;
+    const matchesBatch = filterBatch === 'ALL' || s.batch === filterBatch;
+    const matchesCategory = filterCategory === 'ALL' || (s.studentCategory || 'SENIOR') === filterCategory;
+    const matchesGender = filterGender === 'ALL' || s.gender === filterGender;
+    const matchesSemester = filterSemester === 'ALL' || s.semester === filterSemester;
     const matchesStatus = filterStatus === 'ALL' || s.status === filterStatus;
-    return matchesSearch && matchesCollege && matchesStatus;
+    const matchesAccount =
+      filterAccount === 'ALL' ||
+      (filterAccount === 'REGISTERED' ? s.isRegistered : !s.isRegistered);
+
+    return (
+      matchesSearch &&
+      matchesCollege &&
+      matchesDept &&
+      matchesBatch &&
+      matchesCategory &&
+      matchesGender &&
+      matchesSemester &&
+      matchesStatus &&
+      matchesAccount
+    );
   });
+
+  const resetRosterFilters = () => {
+    setSearchQuery('');
+    setFilterCollege('ALL');
+    setFilterDept('ALL');
+    setFilterBatch('ALL');
+    setFilterCategory('ALL');
+    setFilterGender('ALL');
+    setFilterSemester('ALL');
+    setFilterStatus('ALL');
+    setFilterAccount('ALL');
+    setRosterPage(1);
+  };
+
+  const totalRosterPages = Math.max(1, Math.ceil(filteredStudents.length / rosterPageSize));
+  const safeRosterPage = Math.min(rosterPage, totalRosterPages);
+  const paginatedStudents = filteredStudents.slice(
+    (safeRosterPage - 1) * rosterPageSize,
+    safeRosterPage * rosterPageSize
+  );
+
+  // Grouped students map when browsing by classification
+  const groupedStudentsEntries = React.useMemo(() => {
+    if (rosterGroupBy === 'NONE') return [];
+    const groups = new Map<string, OfficialStudentRecord[]>();
+    filteredStudents.forEach(s => {
+      const key =
+        rosterGroupBy === 'COLLEGE'
+          ? (s.collegeName || 'Unassigned College')
+          : rosterGroupBy === 'DEPARTMENT'
+            ? (s.departmentName || 'Unassigned Department')
+            : rosterGroupBy === 'BATCH'
+              ? (s.batch || 'Unassigned Batch')
+              : (s.studentCategory || 'SENIOR');
+      const existing = groups.get(key) || [];
+      existing.push(s);
+      groups.set(key, existing);
+    });
+    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [filteredStudents, rosterGroupBy]);
 
   // Calculate high-level stats
   const totalOfficial = officialStudents.length;
@@ -783,7 +893,7 @@ export const SuperAdminDashboard: React.FC = () => {
     }
   };
 
-  // Add Staff User (Mandatory Photo & Phone)
+  // Add Staff User (Mandatory Photo, Phone & Password)
   const handleAddStaffSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setStaffPhotoError('');
@@ -795,12 +905,17 @@ export const SuperAdminDashboard: React.FC = () => {
       setStaffPhotoError(language === 'am' ? 'እባክዎ ትክክለኛ የስልክ ቁጥር ያስገቡ' : 'Staff phone number is strictly mandatory!');
       return;
     }
+    if (!staffPassword || staffPassword.trim().length < 6) {
+      setStaffPhotoError(language === 'am' ? 'ቢያንስ 6 ፊደላት ያለው የይለፍ ቃል (Password) ያስገቡ::' : 'Staff password is required (minimum 6 characters).');
+      return;
+    }
     if (!staffName || !staffEmail) return;
 
     addStaffUser({
       name: staffName.trim(),
       amharicName: staffNameAm.trim() || staffName.trim(),
       email: staffEmail.trim(),
+      password: staffPassword.trim(),
       phone: staffPhone.trim(),
       role: staffRole,
       assignedDormName: staffRole === 'DORMITORY_MANAGER' ? (staffAssignedDorm || 'Block 45 - Tewodros Hall (Men)') : undefined,
@@ -808,13 +923,15 @@ export const SuperAdminDashboard: React.FC = () => {
       avatar: staffPhoto
     });
 
-    setStaffSuccessMsg(language === 'am' ? `ሰራተኛ ${staffName} በሙሉ መረጃ ተመዝግቧል!` : `Staff member ${staffName} registered with photo and contact!`);
+    setStaffSuccessMsg(language === 'am' ? `ሰራተኛ ${staffName} ከይለፍ ቃል ጋር ተመዝግቧል!` : `Staff member ${staffName} registered with login password & photo!`);
     setTimeout(() => {
       setShowAddStaffModal(false);
       setStaffName('');
       setStaffNameAm('');
       setStaffEmail('');
       setStaffPhone('');
+      setStaffPassword('');
+      setShowStaffPassword(false);
       setStaffPhoto('');
       setStaffPhotoError('');
       setStaffSuccessMsg('');
@@ -859,6 +976,7 @@ export const SuperAdminDashboard: React.FC = () => {
       amharicName: editingStaff.amharicName,
       email: editingStaff.email,
       phone: editingStaff.phone,
+      ...(editStaffPassword.trim().length >= 6 ? { password: editStaffPassword.trim() } : {}),
       role: editingStaff.role,
       assignedDormName: editingStaff.assignedDormName,
       assignedArea: editingStaff.assignedArea,
@@ -866,6 +984,7 @@ export const SuperAdminDashboard: React.FC = () => {
     });
 
     setEditingStaff(null);
+    setEditStaffPassword('');
     showToast(language === 'am' ? 'የሰራተኛው መረጃ ተሻሽሏል!' : 'Staff details updated successfully!');
   };
 
@@ -1455,70 +1574,14 @@ export const SuperAdminDashboard: React.FC = () => {
       )}
 
       {/* ==================================================== */}
-      {/* TAB 2: OFFICIAL STUDENT ROSTER WITH EDIT & BILINGUAL */}
+      {/* TAB 2: OFFICIAL STUDENT ROSTER WITH CLASSIFICATION   */}
       {/* ==================================================== */}
-      {activeTab === 'roster' && (
-        <div className="space-y-4 animate-in fade-in">
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50/80 via-white to-cyan-50/60 dark:from-slate-900 dark:to-slate-900/90 border-2 border-blue-200/80 dark:border-blue-500/30 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
-            <div className="flex flex-1 items-center space-x-2">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('table.searchPlaceholder')}
-                  className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <select
-                value={filterCollege}
-                onChange={(e) => setFilterCollege(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
-              >
-                <option value="ALL">{t('table.allColleges')}</option>
-                {colleges.map(c => (
-                  <option key={c.id} value={c.name}>
-                    {language === 'am' ? c.amharicName : c.name} ({c.code})
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
-              >
-                <option value="ALL">{t('table.allStatuses')}</option>
-                <option value="VERIFIED">{t('status.VERIFIED')}</option>
-                <option value="FLAGGED">{t('status.FLAGGED')}</option>
-                <option value="PENDING">{t('status.PENDING')}</option>
-              </select>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => setShowUploadModal(true)}
-                className="px-3 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>{language === 'am' ? 'በExcel ፋይል ጫን' : 'Upload Excel / CSV'}</span>
-              </button>
-              <button
-                onClick={exportToCSV}
-                className="px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                <span>{t('btn.export')}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border-2 border-blue-200/80 dark:border-blue-500/30 bg-white dark:bg-slate-900/90 shadow-md relative">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-sky-500 to-cyan-400" />
+      {activeTab === 'roster' && (() => {
+        const renderRosterTable = (studentsList: OfficialStudentRecord[]) => (
+          <div className="overflow-x-auto rounded-2xl border-2 border-sky-200/80 dark:border-sky-500/30 bg-white dark:bg-slate-900/90 shadow-md relative">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
             <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-gradient-to-r from-blue-50 via-sky-50/60 to-blue-50 dark:from-slate-950/90 dark:to-slate-900 text-blue-900 dark:text-cyan-300 uppercase font-mono text-[10px] tracking-wider border-b border-blue-200 dark:border-slate-800">
+              <thead className="bg-gradient-to-r from-sky-50 via-sky-100/50 to-sky-50 dark:from-slate-950/90 dark:to-slate-900 text-sky-900 dark:text-sky-300 uppercase font-mono text-[10px] tracking-wider border-b border-sky-200 dark:border-slate-800">
                 <tr>
                   <th className="py-3 px-4">{t('table.studentId')}</th>
                   <th className="py-3 px-4">{t('table.fullName')}</th>
@@ -1530,14 +1593,14 @@ export const SuperAdminDashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {filteredStudents.length === 0 ? (
+                {studentsList.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
-                      {language === 'am' ? 'ምንም የተማሪ መረጃ አልተገኘም::' : 'No student records matched the criteria.'}
+                      {language === 'am' ? 'ምንም የተማሪ መረጃ አልተገኘም::' : 'No student records matched the selected classifications.'}
                     </td>
                   </tr>
                 ) : (
-                  filteredStudents.map((stu) => (
+                  studentsList.map((stu) => (
                     <tr key={stu.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                       <td className="py-3 px-4 font-mono font-bold text-sky-700 dark:text-sky-300">
                         <div>{stu.studentId}</div>
@@ -1560,7 +1623,7 @@ export const SuperAdminDashboard: React.FC = () => {
                           <img
                             src={stu.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
                             alt={stu.fullName}
-                            className="w-8 h-8 rounded-xl object-cover border border-cyan-400 shadow-sm shrink-0"
+                            className="w-8 h-8 rounded-xl object-cover border border-sky-400 shadow-sm shrink-0"
                           />
                           <div>
                             <div className="font-bold text-slate-900 dark:text-white">
@@ -1572,6 +1635,9 @@ export const SuperAdminDashboard: React.FC = () => {
                             {language === 'en' && stu.amharicName && (
                               <div className="text-[10px] text-slate-400 font-sans">{stu.amharicName}</div>
                             )}
+                            <div className="text-[10px] text-slate-500">
+                              {stu.gender}{stu.phone ? ` • ${stu.phone}` : ''}
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -1612,10 +1678,9 @@ export const SuperAdminDashboard: React.FC = () => {
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center space-x-1">
-                          {/* Edit Student Button */}
                           <button
                             onClick={() => setEditingStudent({ ...stu })}
-                            className="p-1.5 text-slate-500 hover:text-cyan-600 hover:bg-cyan-50 dark:hover:bg-cyan-950/30 rounded transition cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/30 rounded transition cursor-pointer"
                             title={t('btn.edit')}
                           >
                             <Edit className="w-3.5 h-3.5" />
@@ -1654,8 +1719,324 @@ export const SuperAdminDashboard: React.FC = () => {
               </tbody>
             </table>
           </div>
+        );
+
+        const hasActiveFilter =
+          searchQuery ||
+          filterCollege !== 'ALL' ||
+          filterDept !== 'ALL' ||
+          filterBatch !== 'ALL' ||
+          filterCategory !== 'ALL' ||
+          filterGender !== 'ALL' ||
+          filterSemester !== 'ALL' ||
+          filterStatus !== 'ALL' ||
+          filterAccount !== 'ALL';
+
+        return (
+        <div className="space-y-4 animate-in fade-in">
+          {/* Top Multi-Classification Control Panel */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-sky-50 via-white to-sky-100/60 dark:from-slate-900 dark:to-slate-900/90 border-2 border-sky-200/80 dark:border-sky-500/30 space-y-3 shadow-sm">
+            {/* Row 1: Search, Grouping Mode, & Actions */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[220px] max-w-sm">
+                  <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setRosterPage(1);
+                    }}
+                    placeholder={language === 'am' ? 'በስም፣ ID፣ Entrance ID ወይም FAN ፈልግ...' : 'Search by Name, ID, Entrance ID, FAN, Phone...'}
+                    className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                {/* Organize / Group By View Mode */}
+                <div className="flex items-center space-x-1.5 bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-500/30 rounded-lg px-2.5 py-1.5">
+                  <Filter className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                    {language === 'am' ? 'አደራደር፡' : 'Classify / Group:'}
+                  </span>
+                  <select
+                    value={rosterGroupBy}
+                    onChange={(e) => setRosterGroupBy(e.target.value as any)}
+                    className="bg-transparent text-xs font-bold text-sky-800 dark:text-sky-300 focus:outline-none cursor-pointer"
+                  >
+                    <option value="NONE">{language === 'am' ? 'ዝርዝር ሰንጠረዥ (Paginated)' : 'Flat Table (Paginated)'}</option>
+                    <option value="COLLEGE">{language === 'am' ? 'በኮሌጅ (By College)' : 'Group by College'}</option>
+                    <option value="DEPARTMENT">{language === 'am' ? 'በዲፓርትመንት (By Dept)' : 'Group by Department'}</option>
+                    <option value="BATCH">{language === 'am' ? 'በባች (By Batch)' : 'Group by Batch'}</option>
+                    <option value="CATEGORY">{language === 'am' ? 'በተማሪ አይነት (Category)' : 'Group by Category'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1.5 rounded-lg bg-sky-100 dark:bg-sky-950 text-sky-900 dark:text-sky-200 border border-sky-200 dark:border-sky-700 text-xs font-mono font-bold">
+                  {language === 'am'
+                    ? `${filteredStudents.length} / ${officialStudents.length} ተማሪዎች`
+                    : `Showing ${filteredStudents.length} of ${officialStudents.length} Students`}
+                </span>
+                <button
+                  onClick={() => setShowAddStudentModal(true)}
+                  className="px-3 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? 'በእጅ ጨምር' : 'Add Manually'}</span>
+                </button>
+                <button
+                  onClick={() => setShowUploadModal(true)}
+                  className="px-3 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? 'በExcel ፋይል ጫን' : 'Upload Excel / CSV'}</span>
+                </button>
+                <button
+                  onClick={exportToCSV}
+                  className="px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>{t('btn.export')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Multi-Dimensional Classification Filters */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
+              <select
+                value={filterCollege}
+                onChange={(e) => {
+                  setFilterCollege(e.target.value);
+                  setFilterDept('ALL');
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{t('table.allColleges')}</option>
+                {rosterCollegeOptions.map(cName => (
+                  <option key={cName} value={cName}>{getCollegeDisplayName(cName)}</option>
+                ))}
+              </select>
+
+              <select
+                value={filterDept}
+                onChange={(e) => {
+                  setFilterDept(e.target.value);
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{language === 'am' ? 'ሁሉም ዲፓርትመንቶች' : 'All Departments'}</option>
+                {rosterDepartmentOptions.map(dName => (
+                  <option key={dName} value={dName}>{getDeptDisplayName(dName)}</option>
+                ))}
+              </select>
+
+              <select
+                value={filterBatch}
+                onChange={(e) => {
+                  setFilterBatch(e.target.value);
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{language === 'am' ? 'ሁሉም ባቾች' : 'All Batches'}</option>
+                {rosterBatchOptions.map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
+
+              <select
+                value={filterCategory}
+                onChange={(e) => {
+                  setFilterCategory(e.target.value as any);
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{language === 'am' ? 'ሁሉም ምድቦች' : 'All Categories'}</option>
+                <option value="SENIOR">Senior</option>
+                <option value="FRESHMAN">Freshman</option>
+                <option value="REMEDIAL">Remedial</option>
+              </select>
+
+              <select
+                value={filterGender}
+                onChange={(e) => {
+                  setFilterGender(e.target.value as any);
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{language === 'am' ? 'ሁሉም ፆታ' : 'All Genders'}</option>
+                <option value="MALE">{language === 'am' ? 'ወንድ (Male)' : 'Male'}</option>
+                <option value="FEMALE">{language === 'am' ? 'ሴት (Female)' : 'Female'}</option>
+              </select>
+
+              <select
+                value={filterSemester}
+                onChange={(e) => {
+                  setFilterSemester(e.target.value);
+                  setRosterPage(1);
+                }}
+                className="px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="ALL">{language === 'am' ? 'ሁሉም ሴሚስተር' : 'All Semesters'}</option>
+                {rosterSemesterOptions.map(sem => (
+                  <option key={sem} value={sem}>{sem}</option>
+                ))}
+              </select>
+
+              <div className="flex items-center space-x-1">
+                <select
+                  value={filterAccount}
+                  onChange={(e) => {
+                    setFilterAccount(e.target.value as any);
+                    setRosterPage(1);
+                  }}
+                  className="flex-1 px-2.5 py-2 bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                >
+                  <option value="ALL">{t('table.allStatuses')} ({filterStatus === 'ALL' ? 'All' : filterStatus})</option>
+                  <option value="REGISTERED">{language === 'am' ? 'የተመዘገበ አካውንት' : 'Portal Active'}</option>
+                  <option value="UNREGISTERED">{language === 'am' ? 'ያልተመዘገበ' : 'Not Registered'}</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Row 3: Quick Status & Classification Chips + Clear Button */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['ALL', 'VERIFIED', 'FLAGGED', 'PENDING'] as const).map(st => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      setFilterStatus(st);
+                      setRosterPage(1);
+                    }}
+                    className={`px-2.5 py-1 rounded-full font-bold border transition cursor-pointer ${
+                      filterStatus === st
+                        ? 'bg-sky-600 text-white border-sky-600'
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-sky-200 dark:border-slate-700 hover:border-sky-400'
+                    }`}
+                  >
+                    {st === 'ALL' ? (language === 'am' ? 'ሁሉም ሁኔታ' : 'All Statuses') : t(`status.${st}`)}
+                  </button>
+                ))}
+              </div>
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetRosterFilters}
+                  className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-bold cursor-pointer"
+                >
+                  {language === 'am' ? 'ማጣሪያዎችን አጽዳ' : 'Clear All Filters'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Render Grouped Classification View OR Paginated Flat Table */}
+          {rosterGroupBy !== 'NONE' ? (
+            <div className="space-y-4">
+              {groupedStudentsEntries.length === 0 ? (
+                <div className="p-8 rounded-2xl border-2 border-sky-200 dark:border-sky-500/30 bg-white dark:bg-slate-900 text-center text-xs text-slate-400">
+                  {language === 'am' ? 'ምንም የተማሪ መረጃ አልተገኘም::' : 'No student records matched the selected classifications.'}
+                </div>
+              ) : (
+                groupedStudentsEntries.map(([groupName, groupStudents]) => {
+                  const isCollapsed = Boolean(collapsedGroups[groupName]);
+                  const maleCount = groupStudents.filter(g => g.gender === 'MALE').length;
+                  const femaleCount = groupStudents.filter(g => g.gender === 'FEMALE').length;
+                  const activeCount = groupStudents.filter(g => g.isRegistered).length;
+                  return (
+                    <div key={groupName} className="rounded-2xl border-2 border-sky-200/90 dark:border-sky-500/30 bg-white dark:bg-slate-900/90 overflow-hidden shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => setCollapsedGroups(prev => ({ ...prev, [groupName]: !isCollapsed }))}
+                        className="w-full px-4 py-3 bg-gradient-to-r from-sky-50 via-white to-sky-100/70 dark:from-slate-950 dark:to-slate-900 flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer border-b border-sky-200/80 dark:border-slate-800"
+                      >
+                        <div className="flex items-center space-x-2.5">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-mono font-bold">
+                            {rosterGroupBy}
+                          </span>
+                          <span className="text-sm font-black text-slate-900 dark:text-white">{groupName}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-300">
+                            {groupStudents.length} Students
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            M: {maleCount} / F: {femaleCount}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                            Portal: {activeCount}/{groupStudents.length}
+                          </span>
+                          <span className="text-sky-600 dark:text-sky-400">
+                            {isCollapsed ? '▼ Expand' : '▲ Collapse'}
+                          </span>
+                        </div>
+                      </button>
+                      {!isCollapsed && renderRosterTable(groupStudents)}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {renderRosterTable(paginatedStudents)}
+
+              {/* Pagination Controls for Large Student Lists */}
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900/90 border border-sky-200 dark:border-sky-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center space-x-2 text-slate-600 dark:text-slate-300">
+                  <span>{language === 'am' ? 'በገጽ የሚታዩ፡' : 'Rows per page:'}</span>
+                  <select
+                    value={rosterPageSize}
+                    onChange={(e) => {
+                      setRosterPageSize(Number(e.target.value));
+                      setRosterPage(1);
+                    }}
+                    className="px-2 py-1 bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 rounded font-bold text-slate-900 dark:text-white"
+                  >
+                    {[10, 25, 50, 100].map(sz => (
+                      <option key={sz} value={sz}>{sz}</option>
+                    ))}
+                  </select>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    Page {safeRosterPage} of {totalRosterPages}
+                  </span>
+                </div>
+
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    type="button"
+                    disabled={safeRosterPage <= 1}
+                    onClick={() => setRosterPage(p => Math.max(1, p - 1))}
+                    className="px-2.5 py-1.5 rounded-lg border border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center space-x-1 font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>{language === 'am' ? 'ቀዳሚ' : 'Prev'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safeRosterPage >= totalRosterPages}
+                    onClick={() => setRosterPage(p => Math.min(totalRosterPages, p + 1))}
+                    className="px-2.5 py-1.5 rounded-lg border border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 flex items-center space-x-1 font-semibold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span>{language === 'am' ? 'ቀጣይ' : 'Next'}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        );
+      })()}
 
       {/* ==================================================== */}
       {/* TAB 3: ACADEMIC STRUCTURE — EDITABLE COLLEGES & DEPTS */}
@@ -2967,6 +3348,20 @@ export const SuperAdminDashboard: React.FC = () => {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'የይለፍ ቃል ቀይር (አማራጭ)' : 'Reset Login Password (Optional)'}
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  placeholder={language === 'am' ? 'ባዶ ይተዉት ካልተቀየረ (ቢያንስ 6 ፊደላት)' : 'Leave blank to keep current (min 6 chars)'}
+                  value={editStaffPassword}
+                  onChange={(e) => setEditStaffPassword(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-mono"
+                />
+              </div>
+
               <div className="flex justify-end space-x-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
@@ -3543,6 +3938,32 @@ export const SuperAdminDashboard: React.FC = () => {
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
                   required
                 />
+              </div>
+
+              {/* Mandatory Staff Login Password */}
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">
+                  {language === 'am' ? 'የመግቢያ ይለፍ ቃል (Password - ግዴታ)' : 'Account Login Password (Mandatory)'} *
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type={showStaffPassword ? 'text' : 'password'}
+                    minLength={6}
+                    placeholder={language === 'am' ? 'ቢያንስ 6 ፊደላት ወይም ቁጥሮች' : 'Minimum 6 characters'}
+                    value={staffPassword}
+                    onChange={(e) => setStaffPassword(e.target.value)}
+                    className="w-full pl-9 pr-9 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowStaffPassword(prev => !prev)}
+                    className="absolute right-2.5 top-2 text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 cursor-pointer"
+                  >
+                    {showStaffPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div>

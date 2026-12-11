@@ -637,7 +637,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     condition: 'EXCELLENT',
     serialNumber: 'SN-BBF-001',
     assignedTo: 'Block 45 Proctor',
-    remarks: '4 bunk beds verified in Room 101'
+    remarks: '4 bunk beds verified in Room 101',
+    imageUrl: '/assets/images/properties/bunk_bed.jpg',
+    images: ['/assets/images/properties/bunk_bed.jpg']
   },
   {
     id: 'prop-2',
@@ -650,7 +652,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2023-08-15',
     condition: 'GOOD',
     serialNumber: 'SN-MAT-1011',
-    assignedTo: 'Abebe Kebede (WCU/2026/0001)'
+    assignedTo: 'Abebe Kebede (WCU/2026/0001)',
+    imageUrl: '/assets/images/properties/dorm_mattress.jpg',
+    images: ['/assets/images/properties/dorm_mattress.jpg']
   },
   {
     id: 'prop-3',
@@ -663,7 +667,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2022-11-20',
     condition: 'EXCELLENT',
     serialNumber: 'DL-7090-WU-0442',
-    assignedTo: 'Software Eng Dept Lab Coordinator'
+    assignedTo: 'Software Eng Dept Lab Coordinator',
+    imageUrl: '/assets/images/properties/desktop_pc.jpg',
+    images: ['/assets/images/properties/desktop_pc.jpg']
   },
   {
     id: 'prop-4',
@@ -676,7 +682,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2023-02-10',
     condition: 'GOOD',
     serialNumber: 'MIC-OLYMP-88',
-    assignedTo: 'Head of Medical Laboratory Sciences'
+    assignedTo: 'Head of Medical Laboratory Sciences',
+    imageUrl: '/assets/images/properties/microscope.jpg',
+    images: ['/assets/images/properties/microscope.jpg']
   },
   {
     id: 'prop-5',
@@ -689,7 +697,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2021-09-01',
     condition: 'NEEDS_REPAIR',
     serialNumber: 'SN-DSK-45103',
-    remarks: 'Table drawer handle broken, reported for maintenance'
+    remarks: 'Table drawer handle broken, reported for maintenance',
+    imageUrl: '/assets/images/properties/study_desk.jpg',
+    images: ['/assets/images/properties/study_desk.jpg']
   },
   {
     id: 'prop-6',
@@ -702,7 +712,9 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2022-04-12',
     condition: 'GOOD',
     serialNumber: 'PUMP-GRUNDFOS-55',
-    remarks: 'Main supply pump for student dorm washrooms'
+    remarks: 'Main supply pump for student dorm washrooms',
+    imageUrl: '/assets/images/properties/water_pump.jpg',
+    images: ['/assets/images/properties/water_pump.jpg']
   }
 ];
 

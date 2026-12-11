@@ -176,11 +176,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         <div className="flex items-center justify-between gap-2 sm:gap-4 max-w-full">
           
           {/* Left: Non-Standard Hamburger + University Logo & Title */}
-          <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0">
+          <div className="flex items-center space-x-2 sm:space-x-3.5 flex-1 min-w-0 overflow-hidden">
             {/* Simple Single-Color Hamburger Button */}
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 sm:p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-sky-200 dark:border-sky-500/30 shadow-sm transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
+              className="p-1.5 sm:p-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-sky-200 dark:border-sky-500/30 shadow-sm transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 shrink-0"
               title={language === 'am' ? 'የተግባራት ማውጫ (ዝርዝር)' : 'Navigation Task List'}
               aria-label="Toggle Navigation List"
             >
@@ -199,11 +199,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </div>
 
             {/* University Institutional Title & Subtitle */}
-            <div className="min-w-0 text-left">
+            <div className="min-w-0 flex-1 overflow-hidden text-left">
               <h1 className="text-xs sm:text-sm md:text-base font-black text-slate-900 dark:text-white leading-tight truncate">
                 {language === 'am' ? 'ዋቸሞ ዩኒቨርሲቲ' : 'Wachemo University'}
               </h1>
-              <p className="text-[9px] sm:text-[11px] font-semibold text-blue-600 dark:text-cyan-300 leading-tight truncate hidden xs:block">
+              <p className="text-[9px] sm:text-[11px] font-semibold text-blue-600 dark:text-cyan-300 leading-tight truncate hidden sm:block">
                 {language === 'am'
                   ? 'በአይ-የተደገፈ የተማሪዎች ማደሪያና የቋሚ ንብረት አስተዳደር ሲስተም'
                   : 'AI-Powered University Accommodation & Property Management System'}
@@ -255,12 +255,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           </div>
 
           {/* Right: Notifications, Theme, Language, Profile Pill */}
-          <div className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 relative cursor-pointer transition-colors"
+                className="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 relative cursor-pointer transition-colors"
                 title={language === 'am' ? 'ማሳወቂያዎች' : 'Notifications'}
               >
                 <Bell className="w-4 h-4" />
@@ -271,7 +271,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
               {/* Notifications Dropdown */}
               {showNotifications && (
-                <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-slate-900 border border-blue-200 dark:border-cyan-500/40 rounded-2xl shadow-2xl p-3 z-50 space-y-2 animate-in zoom-in-95">
+                <div className="fixed sm:absolute right-3 left-3 sm:left-auto sm:right-0 top-16 sm:top-full sm:mt-2 sm:w-80 bg-white dark:bg-slate-900 border border-blue-200 dark:border-cyan-500/40 rounded-2xl shadow-2xl p-3 z-50 space-y-2 animate-in zoom-in-95">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
                     <span className="text-xs font-black text-slate-900 dark:text-white">
                       {language === 'am' ? 'የሲስተም ማሳወቂያዎች (3 አዲስ)' : 'Notifications (3 New)'}
@@ -322,7 +322,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             {/* Theme Toggle (Sun / Moon) */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 cursor-pointer transition-colors"
+              className="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 cursor-pointer transition-colors"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label="Toggle Theme"
             >
@@ -336,7 +336,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             {/* Language Switcher (EN / አማ) */}
             <button
               onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}
-              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-cyan-500/30 shadow-sm cursor-pointer transition-all"
+              className="flex items-center space-x-1 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-cyan-500/30 shadow-sm cursor-pointer transition-all"
               title={language === 'en' ? 'Switch to Amharic (አማርኛ)' : 'Switch to English'}
             >
               <Globe className="w-3.5 h-3.5 text-blue-500 dark:text-cyan-400" />
@@ -507,7 +507,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               className="w-full h-full object-cover object-right sm:object-center brightness-105 contrast-105"
             />
             {/* Subtle left feather edge blending light blue cleanly into crystal-clear campus building */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0284C7] via-[#0EA5E9]/75 via-10% to-transparent to-32%" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0284C7] via-[#0284C7]/90 sm:via-[#0EA5E9]/75 via-35% sm:via-10% to-transparent to-75% sm:to-32%" />
           </div>
 
           {/* Left Side Content & Branding */}
