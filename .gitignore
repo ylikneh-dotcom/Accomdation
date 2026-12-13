@@ -64,3 +64,9 @@ desktop.ini
 .nyc_output/
 playwright-report/
 test-results/
+
+# Python virtual environments
+**/.venv/
+**/venv/
+**/__pycache__/
+*.pyc

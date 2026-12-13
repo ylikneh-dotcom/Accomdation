@@ -111,7 +111,7 @@ export const StudentDashboard: React.FC = () => {
   const [transferMsg, setTransferMsg] = useState('');
 
   // AI Chatbot State
-  const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: 'user' | 'ai'; text: string; time: string }>>([
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: 'user' | 'ai'; text: string; confidence?: number; poweredBy?: 'PYTHON_ML' | 'LOCAL_FALLBACK'; time: string }>>([
     {
       id: 'msg-1',
       sender: 'ai',
@@ -215,8 +215,8 @@ export const StudentDashboard: React.FC = () => {
     setTransferReason('');
   };
 
-  // Handle AI Chat
-  const handleSendMessage = (e: React.FormEvent) => {
+  // Handle AI Chat (Live Python scikit-learn ML inference + offline fallback)
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim()) return;
 
@@ -232,29 +232,25 @@ export const StudentDashboard: React.FC = () => {
     setChatInput('');
     setIsAiTyping(true);
 
-    setTimeout(() => {
-      setIsAiTyping(false);
-      const res = aiAssistantService.getReply(userText, language);
-      let reply = language === 'am' ? res.amharicText : res.text;
+    const res = await aiAssistantService.queryMlAssistant(userText, language, {
+      allocatedDorm: myApplication?.allocatedDorm,
+      allocatedRoom: myRoom?.roomNumber,
+      allocatedBed: myBed?.bedNumber
+    });
+    const reply = language === 'am' ? res.amharicText : res.text;
 
-      // Personalize with student's assigned room if query is about bed/room
-      const lower = userText.toLowerCase();
-      if ((lower.includes('bed') || lower.includes('room') || lower.includes('አልጋ') || lower.includes('ዶርም')) && myApplication?.allocatedDorm) {
-        reply = language === 'am'
-          ? `የእርስዎ የተመደበው ዶርም ${getDormName(language, myApplication.allocatedDorm, dormitories)} ክፍል ${myRoom?.roomNumber || 'B45-101'}፣ ${formatBedName(myBed?.bedNumber || 'Bed 1')} ነው:: ${res.amharicText}`
-          : `Your assigned accommodation is in ${myApplication.allocatedDorm}, Room ${myRoom?.roomNumber || 'B45-101'}, Bed: ${myBed?.bedNumber || 'Bed 1'}. ${res.text}`;
+    setChatMessages(prev => [
+      ...prev,
+      {
+        id: `ai-${Date.now()}`,
+        sender: 'ai',
+        text: reply,
+        confidence: res.confidence,
+        poweredBy: res.poweredBy,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }
-
-      setChatMessages(prev => [
-        ...prev,
-        {
-          id: `ai-${Date.now()}`,
-          sender: 'ai',
-          text: reply,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]);
-    }, 700);
+    ]);
+    setIsAiTyping(false);
   };
 
   // Bilingual Bed Text helper
@@ -1059,8 +1055,13 @@ export const StudentDashboard: React.FC = () => {
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 rounded-bl-none border border-slate-200 dark:border-slate-700/80 shadow-sm'
                 }`}>
                   <p className="leading-relaxed">{msg.text}</p>
-                  <div className={`text-[9px] mt-1 text-right ${msg.sender === 'user' ? 'text-white/70' : 'text-slate-400'}`}>
-                    {msg.time}
+                  <div className={`text-[9px] mt-1 flex items-center justify-between gap-2 ${msg.sender === 'user' ? 'text-white/70 justify-end' : 'text-slate-400'}`}>
+                    <span>{msg.time}</span>
+                    {msg.sender === 'ai' && msg.poweredBy === 'PYTHON_ML' && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700 font-mono font-bold">
+                        Python ML • {Math.round((msg.confidence || 0) * 100)}%
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

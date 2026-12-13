@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { aiAssistantService } from '../services/aiAssistantService';
 import {
   LogIn,
   UserPlus,
-  ArrowRight,
   ShieldCheck,
   Building2,
   GraduationCap,
@@ -68,12 +68,17 @@ interface ChatMessage {
   text: string;
   amharicText?: string;
   action?: 'REGISTER' | 'LOGIN' | null;
+  confidence?: number;
+  model?: string;
+  poweredBy?: 'PYTHON_ML' | 'LOCAL_FALLBACK';
   time: string;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigateToRegister }) => {
+  const { officialStudents, dormitories, colleges, departments } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const [mlHealthInfo, setMlHealthInfo] = useState<{ pythonVersion?: string; nlpAccuracy?: number } | null>(null);
 
   // Slideshow state
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -109,19 +114,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
   useEffect(() => {
     if (showAiModal) {
       chatMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      void aiAssistantService.fetchMlHealth().then((info: any) => {
+        if (info && info.modelsLoaded) {
+          setMlHealthInfo({
+            pythonVersion: info.pythonVersion,
+            nlpAccuracy: info.metrics?.nlpCrossValAccuracy
+          });
+        }
+      });
     }
   }, [messages, showAiModal, isAiTyping]);
 
-  // AI Smart Response Engine powered by independent campusAssistant.json
-  const generateAiResponse = (userInput: string) => {
-    return aiAssistantService.getReply(userInput, language);
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-
-    const userText = chatInput.trim();
+  // AI Smart Response Engine powered by Python scikit-learn ML (+ local fallback)
+  const submitAiQuery = async (userText: string) => {
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -133,45 +138,38 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
     setChatInput('');
     setIsAiTyping(true);
 
-    setTimeout(() => {
-      const response = generateAiResponse(userText);
-      const aiMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: response.text,
-        amharicText: response.amharicText,
-        action: response.action,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, aiMsg]);
-      setIsAiTyping(false);
-    }, 700);
+    const totalBeds = dormitories.reduce((acc, d) => acc + d.totalBeds, 0);
+    const occupiedBeds = dormitories.reduce((acc, d) => acc + d.occupiedBeds, 0);
+    const response = await aiAssistantService.queryMlAssistant(userText, language, {
+      totalOfficialStudents: officialStudents.length,
+      totalBeds,
+      occupiedBeds,
+      totalColleges: colleges.length,
+      totalDepartments: departments.length
+    });
+    const aiMsg: ChatMessage = {
+      id: `ai-${Date.now()}`,
+      sender: 'ai',
+      text: response.text,
+      amharicText: response.amharicText,
+      action: response.action,
+      confidence: response.confidence,
+      model: response.model,
+      poweredBy: response.poweredBy,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setMessages((prev) => [...prev, aiMsg]);
+    setIsAiTyping(false);
+  };
+
+  const handleSendMessage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+    void submitAiQuery(chatInput.trim());
   };
 
   const handleQuickQuestion = (q: string) => {
-    setChatInput(q);
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: q,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setIsAiTyping(true);
-
-    setTimeout(() => {
-      const response = generateAiResponse(q);
-      const aiMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: response.text,
-        amharicText: response.amharicText,
-        action: response.action,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, aiMsg]);
-      setIsAiTyping(false);
-    }, 600);
+    void submitAiQuery(q);
   };
 
   return (
@@ -194,7 +192,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
                   className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover bg-white"
                 />
               </div>
-              <div className="min-w-0 hidden min-[420px]:block">
+              <div className="min-w-0 hidden min-[460px]:block">
                 <h1 className="text-xs sm:text-base font-black text-slate-900 dark:text-white leading-tight truncate">
                   {language === 'am' ? 'ዋቸሞ ዩኒቨርሲቲ' : 'Wachemo University'}
                 </h1>
@@ -211,11 +209,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
               {/* Ask AI Assistant Button in Navbar */}
               <button
                 onClick={() => setShowAiModal(true)}
-                className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500/10 to-blue-500/10 hover:from-cyan-500/20 hover:to-blue-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-400/40 dark:border-cyan-500/50 transition cursor-pointer"
+                className="flex items-center space-x-1 px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-gradient-to-r from-cyan-500/10 to-blue-500/10 hover:from-cyan-500/20 hover:to-blue-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-400/40 dark:border-cyan-500/50 transition cursor-pointer shrink-0"
                 title={language === 'am' ? 'የዋቸሞ ኤአይ ረዳትን ይጠይቁ' : 'Ask Campus AI Assistant'}
               >
                 <Sparkles className="w-3.5 h-3.5 text-cyan-500 animate-pulse" />
-                <span>{language === 'am' ? 'ኤአይ ረዳት' : 'Ask AI'}</span>
+                <span className="hidden md:inline">{language === 'am' ? 'ኤአይ ረዳት' : 'Ask AI'}</span>
               </button>
 
               {/* Theme Toggle */}
@@ -329,30 +327,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
                 ? 'ብልህ አስተዳደር • የላቀ አገልግሎት • የተሳሰረ ግቢ'
                 : 'Smart Management • Better Service • A Connected Campus'}
             </p>
-
-            {/* Action Buttons: Explore Services + Ask AI Assistant */}
-            <div className="mt-8 sm:mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
-              <button
-                onClick={onNavigateToLogin}
-                className="inline-flex items-center space-x-2.5 px-6 sm:px-8 py-3.5 rounded-full bg-sky-900/80 hover:bg-sky-900 text-white text-sm sm:text-base font-bold border border-sky-300/50 shadow-xl backdrop-blur-md transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95"
-              >
-                <span>{language === 'am' ? 'አገልግሎቶቻችንን ያስሱ' : 'Explore Our Services'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <button
-                onClick={() => setShowAiModal(true)}
-                className="inline-flex items-center space-x-2 px-5 sm:px-6 py-3.5 rounded-full bg-gradient-to-r from-sky-400 via-sky-500 to-blue-600 hover:from-sky-300 hover:to-blue-500 text-white text-sm sm:text-base font-bold shadow-xl shadow-sky-500/30 transition-all duration-200 cursor-pointer hover:scale-105 active:scale-95 border border-sky-200/60"
-              >
-                <Sparkles className="w-4 h-4 animate-spin text-white" style={{ animationDuration: '4s' }} />
-                <span>{language === 'am' ? 'ኤአይ (AI) ረዳትን ያናግሩ' : 'Chat with Campus AI'}</span>
-              </button>
-            </div>
           </div>
         </div>
 
-        {/* Bottom Slideshow Controls: Includes Prev/Next Arrows on Mobile away from Floating AI FAB */}
-        <div className="absolute bottom-5 left-5 md:left-1/2 md:-translate-x-1/2 z-20 flex items-center space-x-2 bg-black/45 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20">
+        {/* Bottom Slideshow Controls (Includes Prev/Next Arrows on Mobile) */}
+        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center space-x-2 bg-black/45 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20">
           <button
             onClick={prevSlide}
             className="md:hidden p-1 text-white/85 hover:text-white cursor-pointer"
@@ -383,23 +362,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
       </section>
 
       {/* ========================================================= */}
-      {/* FLOATING AI ASSISTANT WIDGET (BOTTOM-RIGHT)               */}
-      {/* ========================================================= */}
-      <div className="fixed bottom-20 right-5 sm:right-8 z-30">
-        <button
-          onClick={() => setShowAiModal(!showAiModal)}
-          className="relative group p-3.5 sm:p-4 rounded-full bg-gradient-to-r from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xl shadow-sky-500/35 hover:scale-110 active:scale-95 transition-all duration-300 flex items-center space-x-2.5 border-2 border-sky-200 cursor-pointer"
-          title={language === 'am' ? 'የዋቸሞ ኤአይ ረዳት' : 'Wachemo Campus AI Assistant'}
-        >
-          <Bot className="w-6 h-6 text-white" />
-          <span className="hidden sm:inline text-xs font-black tracking-wide pr-1">
-            {language === 'am' ? 'ኤአይ ረዳት' : 'Campus AI'}
-          </span>
-          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 animate-pulse" />
-        </button>
-      </div>
-
-      {/* ========================================================= */}
       {/* INTERACTIVE AI ASSISTANT DIALOG / DRAWER                  */}
       {/* ========================================================= */}
       {showAiModal && (
@@ -423,8 +385,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
                     <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
                   </h3>
                   <div className="flex items-center space-x-1.5 text-[10px] text-cyan-100">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>{language === 'am' ? 'የ24/7 ስማርት ካምፓስ ድጋፍ' : 'Live Smart Campus Assistance'}</span>
+                    <span className={`w-2 h-2 rounded-full animate-pulse ${mlHealthInfo ? 'bg-emerald-400' : 'bg-amber-300'}`} />
+                    <span>
+                      {mlHealthInfo
+                        ? `Python ${mlHealthInfo.pythonVersion || '3.12'} scikit-learn ML • Active`
+                        : (language === 'am' ? 'የ24/7 ስማርት ካምፓስ ድጋፍ' : 'Live Smart Campus Assistance')}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -496,8 +462,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
                       </div>
                     )}
 
-                    <div className={`text-[9px] mt-1.5 font-mono ${msg.sender === 'user' ? 'text-cyan-100 text-right' : 'text-slate-400'}`}>
-                      {msg.time}
+                    <div className={`text-[9px] mt-1.5 font-mono flex items-center justify-between gap-2 ${msg.sender === 'user' ? 'text-cyan-100 text-right' : 'text-slate-400'}`}>
+                      <span>{msg.time}</span>
+                      {msg.sender === 'ai' && msg.poweredBy === 'PYTHON_ML' && (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700 font-bold">
+                          Python ML • {Math.round((msg.confidence || 0) * 100)}%
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

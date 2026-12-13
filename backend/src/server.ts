@@ -183,54 +183,128 @@ app.get('/api/admin/official-students', (req: Request, res: Response) => {
 });
 
 // ==========================================
-// AI-POWERED ALLOCATION ENGINE
+// PYTHON MACHINE LEARNING SERVICE INTEGRATION
 // ==========================================
-app.post('/api/ai/recommend-room', (req: Request, res: Response) => {
-  const { studentId, department, batch, specialNeeds, gender } = req.body;
+const ML_SERVICE_URL = process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000';
 
-  // AI Rule: If specialNeeds is true, prioritize ground floor accessible room
-  if (specialNeeds) {
-    return res.json({
-      recommendedDorm: gender === 'FEMALE' ? 'Block 46 - Taytu Hall' : 'Block 45 - Tewodros Hall',
-      recommendedRoom: 'B45-102',
-      recommendedBed: 'Bed 2 (Lower Bunk)',
-      score: 99,
-      reason: 'Critical medical accessibility rule: Assigned ground-floor accessible room with step-free entry.'
+async function callPythonMl<T = any>(path: string, body?: unknown): Promise<T | null> {
+  try {
+    const response = await fetch(`${ML_SERVICE_URL}${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(4500),
     });
+    if (!response.ok) return null;
+    return (await response.json()) as T;
+  } catch {
+    return null;
   }
+}
 
-  // Batch & Department Peer Cohort Rule
-  return res.json({
-    recommendedDorm: gender === 'FEMALE' ? 'Block 46 - Taytu Hall' : 'Block 45 - Tewodros Hall',
-    recommendedRoom: 'B45-101',
-    recommendedBed: 'Bed 3 (Lower Bunk)',
-    score: 96,
-    reason: `Cohort affinity: Matched with fellow ${department} students from ${batch} for peer study collaboration.`
+app.get('/api/ai/health', async (_req: Request, res: Response) => {
+  const mlHealth = await callPythonMl('/api/ml/health');
+  if (mlHealth) {
+    return res.json(mlHealth);
+  }
+  return res.status(503).json({
+    status: 'DEGRADED',
+    engine: 'Python ML microservice unreachable on port 8000',
+    modelsLoaded: false,
   });
 });
 
-// AI Chatbot endpoint
-app.post('/api/ai/chat', (req: Request, res: Response) => {
-  const { message, language } = req.body;
-  const msgLower = String(message || '').toLowerCase();
+// AI-Powered Allocation Scorer (Python RandomForestRegressor + Step Policy)
+app.post('/api/ai/recommend-room', async (req: Request, res: Response) => {
+  const { student, rooms, studentId, department, batch, specialNeeds, gender } = req.body;
 
-  let reply = 'I am the Wachemo University Residential AI Assistant. I can help answer queries about dorm allocation, quiet hours, room maintenance, and campus facilities.';
-
-  if (msgLower.includes('curfew') || msgLower.includes('time') || msgLower.includes('gate') || msgLower.includes('ሰዓት')) {
-    reply = language === 'am' 
-      ? 'የዶርሞች መግቢያ በር በየቀኑ ምሽት 3:30 (9:30 PM) ይዘጋል::' 
-      : 'Dormitory gates close strictly at 9:30 PM (3:30 local time) nightly.';
-  } else if (msgLower.includes('maintenance') || msgLower.includes('repair') || msgLower.includes('ውሃ') || msgLower.includes('ጥገና')) {
-    reply = language === 'am'
-      ? 'የጥገና ጥያቄዎችን በፖርታሉ "የጥገና ሪፖርት" ትር በኩል ፎቶ በማያያዝ ማቅረብ ይችላሉ::'
-      : 'Submit repair tickets in the Maintenance section. Emergency water or electric hazards are dispatched within 2 hours.';
+  if (Array.isArray(rooms) && rooms.length > 0) {
+    const mlResult = await callPythonMl('/api/ml/recommend-room', {
+      student: student || { studentId, department, batch, specialNeeds, gender },
+      rooms,
+    });
+    if (mlResult) {
+      return res.json(mlResult);
+    }
   }
 
-  res.json({ reply });
+  // Fallback rule if candidate rooms omitted or Python engine stopped
+  if (specialNeeds) {
+    return res.json({
+      recommendedDorm: gender === 'FEMALE' ? 'Block 46 - Taytu Hall (Women)' : 'Block 45 - Tewodros Hall (Men)',
+      recommendedRoom: 'B45-102',
+      recommendedBed: 'Bed 2 (Lower Bunk)',
+      score: 99,
+      reason: 'Special Case Override: Assigned accessible ground-floor room with step-free entry.'
+    });
+  }
+
+  return res.json({
+    recommendedDorm: gender === 'FEMALE' ? 'Block 46 - Taytu Hall (Women)' : 'Block 45 - Tewodros Hall (Men)',
+    recommendedRoom: 'B45-101',
+    recommendedBed: 'Bed 3 (Lower Bunk)',
+    score: 94,
+    reason: `Cohort affinity: Matched with fellow ${department || 'Department'} students from ${batch || 'Batch 2026'}.`
+  });
+});
+
+// AI Chatbot endpoint powered by Python Scikit-Learn TF-IDF + LogisticRegression
+app.post('/api/ai/chat', async (req: Request, res: Response) => {
+  const { message, query, language, context } = req.body;
+  const promptText = String(query ?? message ?? '');
+
+  const mlReply = await callPythonMl<any>('/api/ml/chat', {
+    query: promptText,
+    language: language || 'en',
+    context: context || null,
+  });
+
+  if (mlReply) {
+    return res.json({
+      ...mlReply,
+      reply: language === 'am' ? mlReply.amharicText : mlReply.text,
+    });
+  }
+
+  const msgLower = promptText.toLowerCase();
+  const reply = msgLower.includes('curfew') || msgLower.includes('ሰዓት')
+    ? (language === 'am' ? 'የዶርሞች መግቢያ በር በየቀኑ ምሽት 3:30 (9:30 PM) ይዘጋል::' : 'Dormitory gates close strictly at 9:30 PM nightly.')
+    : 'Python ML service is offline; basic fallback responder active.';
+
+  return res.json({
+    intent: 'fallback',
+    confidence: 0,
+    text: reply,
+    amharicText: reply,
+    reply,
+    action: null,
+    model: 'node-fallback',
+    poweredBy: 'OFFLINE_FALLBACK',
+  });
+});
+
+// Predictive Maintenance Risk Scoring powered by Python RandomForestClassifier
+app.post('/api/ai/predict-maintenance', async (req: Request, res: Response) => {
+  const { dormitories = [], complaints = [] } = req.body;
+  const mlPred = await callPythonMl('/api/ml/predict-maintenance', { dormitories, complaints });
+  if (mlPred) {
+    return res.json(mlPred);
+  }
+  return res.status(503).json({ error: 'Python ML predictive maintenance service unavailable.' });
+});
+
+// Complaint Severity Classification powered by Python TF-IDF + LogisticRegression
+app.post('/api/ai/classify-complaint', async (req: Request, res: Response) => {
+  const { description = '', category = '' } = req.body;
+  const mlClass = await callPythonMl('/api/ml/classify-complaint', { description, category });
+  if (mlClass) {
+    return res.json(mlClass);
+  }
+  return res.status(503).json({ error: 'Python ML complaint classifier unavailable.' });
 });
 
 app.listen(PORT, () => {
   console.log(`[WACHEMO-BACKEND] Server listening on port ${PORT}`);
   console.log(`[WACHEMO-BACKEND] PostgreSQL Prisma Layer: Ready`);
-  console.log(`[WACHEMO-BACKEND] AI Recommendation & Chat Service: Online`);
+  console.log(`[WACHEMO-BACKEND] Python ML Proxy Target: ${ML_SERVICE_URL}`);
 });

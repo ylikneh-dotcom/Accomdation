@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AccommodationApplication } from '../../types';
 import { DashboardLayout, TaskListItem } from '../../components/layout/DashboardLayout';
+import { aiAssistantService, MlMaintenancePrediction } from '../../services/aiAssistantService';
 import {
   getBilingual,
   getStudentName,
@@ -32,7 +33,8 @@ import {
   Droplets,
   ThermometerSun,
   Send,
-  Activity
+  Activity,
+  RefreshCw
 } from 'lucide-react';
 
 export const AccommodationDashboard: React.FC = () => {
@@ -44,6 +46,7 @@ export const AccommodationDashboard: React.FC = () => {
     officialStudents,
     colleges,
     departments,
+    complaints,
     submitComplaint
   } = useAuth();
   const { language, t } = useLanguage();
@@ -53,8 +56,21 @@ export const AccommodationDashboard: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [allocationMsg, setAllocationMsg] = useState('');
 
-  // AI Maintenance Prediction state
+  // AI Maintenance Prediction state (Live Python RandomForest inference + offline baseline)
   const [predictionMsg, setPredictionMsg] = useState('');
+  const [mlPredictions, setMlPredictions] = useState<MlMaintenancePrediction[] | null>(null);
+  const [mlModelName, setMlModelName] = useState<string>('');
+  const [mlLoading, setMlLoading] = useState(false);
+
+  const runLiveMlMaintenanceScan = async () => {
+    setMlLoading(true);
+    const res = await aiAssistantService.fetchPredictiveMaintenance(dormitories, complaints);
+    if (res) {
+      setMlPredictions(res.predictions);
+      setMlModelName(res.model);
+    }
+    setMlLoading(false);
+  };
 
   const filteredApps = applications.filter(a => {
     const sName = getStudentName(language, a.studentName, officialStudents).toLowerCase();
@@ -221,6 +237,37 @@ export const AccommodationDashboard: React.FC = () => {
   ];
 
   const [activeTab, setActiveTab] = useState<'applications' | 'ai_engine' | 'ai_maintenance_prediction'>('applications');
+
+  useEffect(() => {
+    if (activeTab === 'ai_maintenance_prediction' && !mlPredictions) {
+      void runLiveMlMaintenanceScan();
+    }
+  }, [activeTab]);
+
+  const activePredictions = mlPredictions && mlPredictions.length > 0
+    ? mlPredictions.map((p) => {
+        const isPlumb = p.category === 'WATER_PLUMBING';
+        return {
+          id: p.id,
+          block: language === 'am' ? (p.blockAm || p.block) : p.block,
+          system: language === 'am' ? p.systemAm : p.systemEn,
+          risk: p.risk,
+          riskLevel: p.riskLevel,
+          icon: isPlumb ? Droplets : Zap,
+          iconColor: p.riskLevel === 'HIGH' ? 'text-red-600 dark:text-red-400' : p.riskLevel === 'MEDIUM' ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400',
+          bgColor: p.riskLevel === 'HIGH' ? 'bg-red-50 dark:bg-red-950/40' : 'bg-sky-50 dark:bg-sky-950/40',
+          borderColor: p.riskLevel === 'HIGH' ? 'border-red-300 dark:border-red-500/40' : 'border-sky-200 dark:border-sky-500/40',
+          analysis: language === 'am' ? p.analysisAm : p.analysisEn,
+          recommendation: language === 'am' ? p.recommendationAm : p.recommendationEn,
+          category: p.category,
+          isPythonMl: true,
+        };
+      })
+    : maintenancePredictions.map(m => ({ ...m, isPythonMl: false }));
+
+  const highRiskCount = activePredictions.filter(p => p.riskLevel === 'HIGH').length;
+  const medRiskCount = activePredictions.filter(p => p.riskLevel === 'MEDIUM').length;
+  const lowRiskCount = activePredictions.filter(p => p.riskLevel === 'LOW').length;
 
   return (
     <DashboardLayout
@@ -516,39 +563,58 @@ export const AccommodationDashboard: React.FC = () => {
           {/* Header */}
           <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-slate-900/90 border-2 border-sky-200/90 dark:border-sky-500/40 shadow-lg space-y-4 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 via-sky-500 to-blue-500" />
-            <div className="flex items-center space-x-3">
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md">
-                <Activity className="w-6 h-6" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center space-x-3">
+                <div className="p-2.5 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md">
+                  <Activity className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-slate-900 dark:text-white">
+                      {language === 'am' ? 'አይ-ትንበያዊ ጥገና ማዕከል (Predictive Maintenance Hub)' : 'AI Predictive Maintenance Analytics Hub'}
+                    </h3>
+                    {mlModelName && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-600">
+                        Python {mlModelName}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {language === 'am' 
+                      ? 'የተማሪዎች ቅሬታ ጥለት (pattern)፣ የህንጻ ዕድሜ ትንተና እና የመሰረተ ልማት የመበላሸት ድግግሞሽን በPython ML ተንትኖ ቅድመ-ጥገና ምክር ይሰጣል::' 
+                      : 'Analyzes live complaint patterns, occupancy, and infrastructure age via Python scikit-learn RandomForestClassifier.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  {language === 'am' ? 'አይ-ትንበያዊ ጥገና ማዕከል (Predictive Maintenance Hub)' : 'AI Predictive Maintenance Analytics Hub'}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {language === 'am' 
-                    ? 'የተማሪዎች ቅሬታ ጥለት (pattern)፣ የህንጻ ዕድሜ ትንተና እና የመሰረተ ልማት የመበላሸት ድግግሞሽን ተንትኖ ቅድመ-ጥገና ምክር ይሰጣል::' 
-                    : 'Analyzes complaint patterns, building lifecycle data, and infrastructure degradation frequency to generate preventive maintenance recommendations.'}
-                </p>
-              </div>
+
+              <button
+                type="button"
+                onClick={runLiveMlMaintenanceScan}
+                disabled={mlLoading}
+                className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition cursor-pointer shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${mlLoading ? 'animate-spin' : ''}`} />
+                <span>{mlLoading ? (language === 'am' ? 'በመተንተን ላይ...' : 'Running Python ML...') : (language === 'am' ? 'የPython ML ትንበያ አድስ' : 'Run Python ML Scan')}</span>
+              </button>
             </div>
 
             {/* Quick Stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/40 text-center">
-                <div className="text-2xl font-black text-red-600 dark:text-red-400">1</div>
+                <div className="text-2xl font-black text-red-600 dark:text-red-400">{highRiskCount}</div>
                 <div className="text-[10px] font-bold text-red-800 dark:text-red-300 mt-0.5">{language === 'am' ? 'ከፍተኛ ስጋት' : 'HIGH RISK'}</div>
               </div>
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 text-center">
-                <div className="text-2xl font-black text-amber-600 dark:text-amber-400">2</div>
+                <div className="text-2xl font-black text-amber-600 dark:text-amber-400">{medRiskCount}</div>
                 <div className="text-[10px] font-bold text-amber-800 dark:text-amber-300 mt-0.5">{language === 'am' ? 'መካከለኛ ስጋት' : 'MEDIUM RISK'}</div>
               </div>
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 text-center">
-                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">1</div>
+                <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{lowRiskCount}</div>
                 <div className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 mt-0.5">{language === 'am' ? 'ዝቅተኛ ስጋት' : 'LOW RISK'}</div>
               </div>
-              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 text-center">
-                <div className="text-2xl font-black text-blue-600 dark:text-blue-400">4</div>
-                <div className="text-[10px] font-bold text-blue-800 dark:text-blue-300 mt-0.5">{language === 'am' ? 'ጠቅላላ ትንበያዎች' : 'TOTAL PREDICTIONS'}</div>
+              <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/40 text-center">
+                <div className="text-2xl font-black text-sky-600 dark:text-sky-400">{activePredictions.length}</div>
+                <div className="text-[10px] font-bold text-sky-800 dark:text-sky-300 mt-0.5">{language === 'am' ? 'ጠቅላላ ትንበያዎች' : 'TOTAL PREDICTIONS'}</div>
               </div>
             </div>
           </div>
@@ -563,7 +629,7 @@ export const AccommodationDashboard: React.FC = () => {
 
           {/* Prediction Cards */}
           <div className="space-y-4">
-            {maintenancePredictions.map((pred) => {
+            {activePredictions.map((pred) => {
               const PredIcon = pred.icon;
               return (
                 <div 
