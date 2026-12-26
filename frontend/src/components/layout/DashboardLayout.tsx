@@ -3,6 +3,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { UserRole } from '../../types';
+import { AskAiModal } from '../common/AskAiModal';
+import { EmailSecurityModal } from '../common/EmailSecurityModal';
 import {
   X,
   Search,
@@ -20,7 +22,9 @@ import {
   Wrench,
   CheckCircle,
   AlertTriangle,
-  Info
+  Info,
+  Sparkles,
+  KeyRound
 } from 'lucide-react';
 
 export interface TaskListItem {
@@ -87,8 +91,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
-  // Notifications dropdown state
+  // Notifications dropdown, global Ask AI & Email Security modal state
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showAiModal, setShowAiModal] = useState(false);
+  const [showEmailSecurityModal, setShowEmailSecurityModal] = useState(false);
 
   // Live filtered search results
   const searchResults = searchQuery.trim()
@@ -254,8 +260,19 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             )}
           </div>
 
-          {/* Right: Notifications, Theme, Language, Profile Pill */}
+          {/* Right: Ask AI, Notifications, Theme, Language, Profile Pill */}
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            {/* Ask AI Assistant Bar (Available on all logged-in role dashboards) */}
+            <button
+              type="button"
+              onClick={() => setShowAiModal(true)}
+              className="flex items-center space-x-1 px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-gradient-to-r from-sky-500/15 to-blue-500/15 hover:from-sky-500/25 hover:to-blue-500/25 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40 transition cursor-pointer shrink-0"
+              title={language === 'am' ? 'የዋቸሞ ኤአይ ረዳትን ይጠይቁ' : 'Ask Campus AI Assistant'}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-pulse" />
+              <span className="hidden md:inline">{language === 'am' ? 'ኤአይ ረዳት' : 'Ask AI'}</span>
+            </button>
+
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -354,6 +371,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 className="w-7 h-7 rounded-full object-cover border border-blue-400 dark:border-cyan-400"
               />
             </div>
+
+            {/* Quick Email/Password Verification Change Button */}
+            <button
+              onClick={() => setShowEmailSecurityModal(true)}
+              className="p-1.5 sm:p-2 rounded-xl text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-950/50 border border-sky-200 dark:border-sky-800/50 cursor-pointer transition-colors"
+              title={language === 'am' ? 'ኢሜይል / የይለፍ ቃል በኢሜይል ማረጋገጫ ቀይር' : 'Change Email or Password via Email Verification'}
+              aria-label="Email Security"
+            >
+              <KeyRound className="w-4 h-4" />
+            </button>
 
             {/* Quick Logout Button */}
             <button
@@ -547,6 +574,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       <main className="px-3 sm:px-6 lg:px-8 py-5 flex-1">
         {children}
       </main>
+      <AskAiModal isOpen={showAiModal} onClose={() => setShowAiModal(false)} />
+      <EmailSecurityModal
+        isOpen={showEmailSecurityModal}
+        onClose={() => setShowEmailSecurityModal(false)}
+        defaultEmail={currentUser?.email || ''}
+      />
     </div>
   );
 };

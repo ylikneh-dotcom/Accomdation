@@ -64,6 +64,7 @@ export const AccommodationDashboard: React.FC = () => {
 
   const runLiveMlMaintenanceScan = async () => {
     setMlLoading(true);
+    await aiAssistantService.retrainMlModels();
     const res = await aiAssistantService.fetchPredictiveMaintenance(dormitories, complaints);
     if (res) {
       setMlPredictions(res.predictions);
@@ -594,7 +595,7 @@ export const AccommodationDashboard: React.FC = () => {
                 className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition cursor-pointer shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${mlLoading ? 'animate-spin' : ''}`} />
-                <span>{mlLoading ? (language === 'am' ? 'በመተንተን ላይ...' : 'Running Python ML...') : (language === 'am' ? 'የPython ML ትንበያ አድስ' : 'Run Python ML Scan')}</span>
+                <span>{mlLoading ? (language === 'am' ? 'በመተንተን ላይ...' : 'Retraining & Scanning PostgreSQL...') : (language === 'am' ? 'ከPostgreSQL አሰልጥንና ተንብይ' : 'Retrain & Run PostgreSQL ML')}</span>
               </button>
             </div>
 

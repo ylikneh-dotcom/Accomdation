@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, extractBatchYear, isValidEthiopianMobilePhone } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { StudentCategory } from '../types';
@@ -19,7 +19,10 @@ import {
   Camera,
   Upload,
   X,
-  Phone
+  Phone,
+  Mail,
+  KeyRound,
+  Send
 } from 'lucide-react';
 
 interface RegisterPageProps {
@@ -30,6 +33,10 @@ interface RegisterPageProps {
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoToLogin }) => {
   const {
     registerAndVerifyStudent,
+    verifyStudentSelfAgainstAdminFile,
+    validateStudentForEmailTempId,
+    verifyTemporaryIdCode,
+    sendTemporaryIdToEmail,
     colleges,
     departments,
     batches,
@@ -44,10 +51,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
   const [entranceId, setEntranceId] = useState('');
   const [nationalIdFan, setNationalIdFan] = useState('');
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [college, setCollege] = useState('');
   const [department, setDepartment] = useState('');
-  const [batch, setBatch] = useState('Batch 2026');
+  const [batch, setBatch] = useState('Batch 2024');
   const [semester, setSemester] = useState('Semester 1');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -60,6 +68,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
 
   // Verification state
   const [isVerifying, setIsVerifying] = useState(false);
+  const [selfFileVerified, setSelfFileVerified] = useState<{
+    checked: boolean;
+    success: boolean;
+    message: string;
+  } | null>(null);
+  const [regStep, setRegStep] = useState<'FORM' | 'VERIFY_EMAIL'>('FORM');
+  const [tempIdInput, setTempIdInput] = useState('');
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error' | 'flagged' | null;
     message: string;
@@ -95,9 +110,20 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback({ type: null, message: '' });
+
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setFeedback({
+        type: 'error',
+        message: language === 'am'
+          ? 'እባክዎ ትክክለኛ የኢሜይል አድራሻ ያስገቡ (ጊዜያዊ መታወቂያ የሚላከው በኢሜይል ነው)::'
+          : 'A valid Email Account is required so a Temporary ID can be sent to verify your registration.'
+      });
+      return;
+    }
 
     if (studentCategory === 'SENIOR') {
       if (!studentId || !fullName || !phone.trim() || !college || !department || !batch || !semester || !password) {
@@ -108,14 +134,25 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
         return;
       }
 
-      // MANDATORY ID FORMAT REQUIREMENT: "student id must form of WCU/batch/****"
-      const idRegex = /^WCU\/\d{4}\/[A-Za-z0-9]{4}$/i;
-      if (!idRegex.test(studentId.trim())) {
+      // MANDATORY ID FORMAT & BATCH EQUALITY: "WCU/batch/****" where batch year === normal batch
+      const idMatch = studentId.trim().match(/^WCU\/(\d{4})\/([A-Za-z0-9]{4})$/i);
+      if (!idMatch) {
         setFeedback({
           type: 'error',
           message: language === 'am'
-            ? 'የተማሪ መታወቂያ በ WCU/batch/**** ቅርጽ መሆን አለበት (ለምሳሌ፡ WCU/2026/0001)::'
-            : 'Student ID must be in the format WCU/batch/**** (e.g. WCU/2026/0001).'
+            ? 'የተማሪ መታወቂያ በ WCU/batch/**** ቅርጽ መሆን አለበት (ለምሳሌ፡ WCU/2024/0001)::'
+            : 'Student ID must be in the format WCU/batch/**** (e.g. WCU/2024/0001).'
+        });
+        return;
+      }
+      const idBatchYear = idMatch[1];
+      const normalBatchYear = extractBatchYear(batch);
+      if (normalBatchYear && idBatchYear !== normalBatchYear) {
+        setFeedback({
+          type: 'error',
+          message: language === 'am'
+            ? `የተማሪ መታወቂያ ባች (${idBatchYear}) ከተመረጠው መደበኛ ባች (${batch}) ጋር እኩል መሆን አለበት (ለምሳሌ፡ WCU/${normalBatchYear}/${idMatch[2]})::`
+            : `Student ID batch year (${idBatchYear}) must equal your normal Batch (${batch}). Expected format: WCU/${normalBatchYear}/${idMatch[2]}.`
         });
         return;
       }
@@ -142,14 +179,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
       }
     }
 
-    // Validate phone number (at least 9 digits)
-    const digitCount = phone.replace(/\D/g, '').length;
-    if (digitCount < 9) {
+    // Validate strict Ethiopian mobile format: +251 9* *** **** or 9******** (no fewer or more digits)
+    if (!isValidEthiopianMobilePhone(phone)) {
       setFeedback({
         type: 'error',
         message: language === 'am'
-          ? 'እባክዎ ትክክለኛ የሞባይል ስልክ ቁጥር ያስገቡ (ለምሳሌ፡ +251 911 223344 ወይም 0911223344)::'
-          : 'Please enter a valid phone number (e.g. +251 911 223344 or 0911223344).'
+          ? 'ስልክ ቁጥር በትክክል +251 9* *** **** ወይም 9******** ቅርጽ መሆን አለበት (ከዚህ ማነስ ወይም መብለጥ አይችልም):: '
+          : 'Phone number must strictly match +251 9* *** **** or 9******** (cannot be shorter or longer).'
       });
       return;
     }
@@ -182,9 +218,81 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
     }
 
     setIsVerifying(true);
+    try {
+      const regYearBatch = `Batch ${new Date().getFullYear()}`;
+      const dispatchRes = await validateStudentForEmailTempId({
+        studentCategory,
+        studentId,
+        entranceId,
+        nationalIdFan: studentCategory === 'SENIOR' ? undefined : nationalIdFan.replace(/\D/g, ''),
+        fullName,
+        email: trimmedEmail,
+        collegeName: studentCategory === 'SENIOR' ? college : '',
+        departmentName: studentCategory === 'SENIOR' ? department : '',
+        batch: studentCategory === 'SENIOR' ? batch : regYearBatch,
+        semester: studentCategory === 'SENIOR' ? semester : 'Semester 1'
+      });
 
-    setTimeout(() => {
+      if (!dispatchRes.success) {
+        setSelfFileVerified({
+          checked: true,
+          success: false,
+          message: dispatchRes.message
+        });
+        setFeedback({
+          type: dispatchRes.flagReason ? 'flagged' : 'error',
+          message: dispatchRes.message
+        });
+        return;
+      }
+
+      setSelfFileVerified({
+        checked: true,
+        success: true,
+        message: language === 'am'
+          ? 'በዋና አስተዳዳሪ ይፋዊ ፋይል ውስጥ ያለው የራስዎ መረጃ ተረጋግጧል።'
+          : 'Own official record in Admin file verified!'
+      });
+
+      setTempIdInput('');
+      setRegStep('VERIFY_EMAIL');
+      setFeedback({
+        type: 'success',
+        message: language === 'am'
+          ? `ጊዜያዊ መታወቂያ (Temporary ID) ወደ ${trimmedEmail} Gmail አድራሻ ተልኳል። Gmail ኢንቦክስዎን በመክፈት ኮዱን ከታች ያስገቡ::`
+          : `Temporary ID sent strictly to your Gmail account (${trimmedEmail}). Open your Gmail inbox (and Spam folder) and enter the code below.`
+      });
+    } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleVerifyTempIdAndRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback({ type: null, message: '' });
+
+    if (!tempIdInput.trim()) {
+      setFeedback({
+        type: 'error',
+        message: language === 'am'
+          ? 'እባክዎ ወደ ኢሜይልዎ የተላከውን ጊዜያዊ መታወቂያ ያስገቡ::'
+          : 'Please enter the Temporary ID sent to your email.'
+      });
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const trimmedEmail = email.trim().toLowerCase();
+      const verifyRes = await verifyTemporaryIdCode(trimmedEmail, tempIdInput.trim());
+      if (!verifyRes.success) {
+        setFeedback({
+          type: 'error',
+          message: verifyRes.message
+        });
+        return;
+      }
+
       const regYearBatch = `Batch ${new Date().getFullYear()}`;
       const result = registerAndVerifyStudent({
         studentCategory,
@@ -192,6 +300,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
         entranceId,
         nationalIdFan: studentCategory === 'SENIOR' ? undefined : nationalIdFan.replace(/\D/g, ''),
         fullName,
+        email: trimmedEmail,
+        temporaryId: tempIdInput.trim().toUpperCase(),
         phone: phone.trim(),
         collegeName: studentCategory === 'SENIOR' ? college : '',
         departmentName: studentCategory === 'SENIOR' ? department : '',
@@ -218,7 +328,32 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
           message: result.message
         });
       }
-    }, 1400);
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleResendTempId = async () => {
+    setIsVerifying(true);
+    try {
+      const res = await sendTemporaryIdToEmail(
+        email.trim().toLowerCase(),
+        fullName.trim(),
+        'STUDENT_REGISTER'
+      );
+      if (res.success) {
+        setFeedback({
+          type: 'success',
+          message: language === 'am'
+            ? `አዲስ ጊዜያዊ መታወቂያ ወደ ${email.trim().toLowerCase()} Gmail ተልኳል::`
+            : `A new Temporary ID has been sent to your Gmail account (${email.trim().toLowerCase()}).`
+        });
+      } else {
+        setFeedback({ type: 'error', message: res.message });
+      }
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -310,6 +445,81 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
           )}
 
           {/* Form */}
+          {regStep === 'VERIFY_EMAIL' ? (
+            <form onSubmit={handleVerifyTempIdAndRegister} className="space-y-4">
+              <div className="p-4 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/60 space-y-2">
+                <div className="flex items-center gap-2 text-sky-800 dark:text-sky-200 font-bold text-xs">
+                  <Mail className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <span>
+                    {language === 'am'
+                      ? 'የኢሜይል ጊዜያዊ መታወቂያ ማረጋገጫ'
+                      : 'Email Temporary ID Verification'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {language === 'am'
+                    ? `ወደ ${email.trim().toLowerCase()} Gmail አድራሻ የተላከውን ጊዜያዊ መታወቂያ (Temporary ID) በማስገባት ተጠቃሚነትዎን ያረጋግጡ::`
+                    : `Check your Gmail inbox (${email.trim().toLowerCase()}) and enter the Temporary ID sent there to confirm your account.`}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                  {language === 'am' ? 'ጊዜያዊ መታወቂያ (Temporary ID)' : 'Temporary ID'} *
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-3 w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <input
+                    type="text"
+                    value={tempIdInput}
+                    onChange={(e) => setTempIdInput(e.target.value.toUpperCase())}
+                    placeholder="TMP-WCU-XXXXXX"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border border-sky-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-mono transition"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegStep('FORM');
+                    setFeedback({ type: null, message: '' });
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {language === 'am' ? 'ተመለስ' : 'Edit Info'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResendTempId}
+                  disabled={isVerifying}
+                  className="px-3.5 py-2.5 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/40 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-100 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? 'እንደገና ላክ' : 'Resend ID'}</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={isVerifying}
+                  className="flex-1 py-2.5 px-4 bg-gradient-to-r from-sky-500 via-sky-600 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold rounded-xl shadow-lg shadow-sky-500/30 text-sm flex items-center justify-center space-x-2 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isVerifying ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>{language === 'am' ? 'በማረጋገጥ ላይ...' : 'Confirming...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{language === 'am' ? 'አረጋግጥና ተመዝገብ' : 'Verify Temporary ID & Register'}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             {/* FIRST-TIME REGISTRATION: SELECT STUDENT TYPE (FRESHMAN, REMEDIAL, SENIOR) */}
             <div>
@@ -383,8 +593,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
                   <input
                     type="text"
                     value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    placeholder="e.g. WCU/2026/0002"
+                    onChange={(e) => {
+                      setStudentId(e.target.value.toUpperCase());
+                      setSelfFileVerified(null);
+                    }}
+                    placeholder={`e.g. WCU/${extractBatchYear(batch) || '2024'}/0002`}
                     className="w-full px-3 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-mono transition"
                     required
                   />
@@ -412,7 +625,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
                 <input
                   type="text"
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    setSelfFileVerified(null);
+                  }}
                   placeholder={
                     studentCategory === 'FRESHMAN'
                       ? 'e.g. Hanna Girma Tsegaye'
@@ -565,21 +781,125 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
               </div>
             )}
 
-            {/* Mandatory Phone Number (All Student Types) */}
-            <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-                {language === 'am' ? 'የሞባይል ስልክ ቁጥር' : 'Phone Number'} *
-              </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-3 w-4 h-4 text-sky-600 dark:text-sky-400" />
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. +251 911 223344 or 0911223344"
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 font-mono transition"
-                  required
-                />
+            {/* Self-Verification Against Admin Uploaded File */}
+            <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900 dark:text-sky-200">
+                  <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <span>
+                    {language === 'am'
+                      ? 'በአስተዳዳሪ ፋይል ላይ የራስዎን መረጃ ማረጋገጫ'
+                      : 'Verify My Own Record in Admin File'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const regYearBatch = `Batch ${new Date().getFullYear()}`;
+                    const checkRes = verifyStudentSelfAgainstAdminFile({
+                      studentCategory,
+                      studentId,
+                      entranceId,
+                      nationalIdFan: studentCategory === 'SENIOR' ? undefined : nationalIdFan.replace(/\D/g, ''),
+                      fullName,
+                      collegeName: studentCategory === 'SENIOR' ? college : '',
+                      departmentName: studentCategory === 'SENIOR' ? department : '',
+                      batch: studentCategory === 'SENIOR' ? batch : regYearBatch,
+                      semester: studentCategory === 'SENIOR' ? semester : 'Semester 1'
+                    });
+                    setSelfFileVerified({
+                      checked: true,
+                      success: checkRes.success,
+                      message: checkRes.message
+                    });
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
+                >
+                  <SearchCheck className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? 'መረጃዬን አረጋግጥ' : 'Check My Admin File'}</span>
+                </button>
+              </div>
+              {selfFileVerified && (
+                <div className={`text-[11px] font-semibold flex items-start gap-1.5 ${
+                  selfFileVerified.success
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : 'text-red-700 dark:text-red-300'
+                }`}>
+                  {selfFileVerified.success ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  )}
+                  <span>{selfFileVerified.message}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Mandatory Email Account & Phone Number (All Student Types) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                  {language === 'am' ? 'የኢሜይል አካውንት (Email)' : 'Email Account'} *
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="student@wcu.edu.et"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 transition"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center justify-between gap-1">
+                  <span>{language === 'am' ? 'የሞባይል ስልክ ቁጥር' : 'Phone Number'} *</span>
+                  <span className={`text-[10px] font-mono font-bold ${
+                    !phone
+                      ? 'text-slate-400'
+                      : isValidEthiopianMobilePhone(phone)
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-red-600 dark:text-red-400'
+                  }`}>
+                    {isValidEthiopianMobilePhone(phone)
+                      ? (language === 'am' ? 'ትክክለኛ ቅርጽ' : 'Valid format')
+                      : '+251 9* *** **** / 9********'}
+                  </span>
+                </label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-3 w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      // Allow only +, digits, and spaces; cap length to prevent extra digits
+                      const cleaned = raw.replace(/[^+\d\s]/g, '');
+                      const normalized = cleaned.startsWith('+')
+                        ? '+' + cleaned.slice(1).replace(/\+/g, '')
+                        : cleaned.replace(/\+/g, '');
+                      const maxLen = normalized.startsWith('+') ? 16 : 9;
+                      setPhone(normalized.slice(0, maxLen));
+                    }}
+                    placeholder="+251 91 234 5678 or 912345678"
+                    className={`w-full pl-9 pr-3 py-2.5 bg-slate-50/90 dark:bg-slate-950/80 border rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 font-mono transition ${
+                      phone && !isValidEthiopianMobilePhone(phone)
+                        ? 'border-red-400 dark:border-red-500 focus:border-red-500 focus:ring-red-500/20'
+                        : phone && isValidEthiopianMobilePhone(phone)
+                          ? 'border-emerald-400 dark:border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/20'
+                          : 'border-slate-300 dark:border-slate-700 focus:border-sky-500 focus:ring-sky-500/20'
+                    }`}
+                    required
+                  />
+                </div>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                  {language === 'am'
+                    ? 'ቅርጽ፡ +251 9* *** **** ወይም 9******** (ከዚህ ማነስ/መብለጥ አይቻልም)'
+                    : 'Exact format required: +251 9* *** **** or 9********'}
+                </p>
               </div>
             </div>
 
@@ -719,11 +1039,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onBackToHome, onGoTo
               ) : (
                 <>
                   <SearchCheck className="w-4 h-4" />
-                  <span>{language === 'am' ? 'አረጋግጥና ተመዝገብ' : 'Verify & Complete Registration'}</span>
+                  <span>{language === 'am' ? 'አረጋግጥና ጊዜያዊ መታወቂያ ላክ' : 'Verify Info & Send Temporary ID'}</span>
                 </>
               )}
             </button>
           </form>
+          )}
 
           {/* Switch to Login */}
           <div className="mt-5 pt-3 border-t border-slate-200 dark:border-slate-800 text-center">

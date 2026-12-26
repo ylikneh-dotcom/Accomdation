@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, extractBatchYear, alignStudentIdWithBatch, isStudentIdMatchingBatch } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { OfficialStudentRecord, College, Department, User, UserRole, StudentCategory } from '../../types';
@@ -81,6 +81,7 @@ export const SuperAdminDashboard: React.FC = () => {
     addOfficialStudentSingle,
     updateOfficialStudentStatus,
     updateOfficialStudentRecord,
+    alignAllStudentIdsToBatch,
     deleteOfficialStudent,
     addCollege,
     updateCollege,
@@ -201,6 +202,47 @@ export const SuperAdminDashboard: React.FC = () => {
   // Edit Staff Modal State
   const [editingStaff, setEditingStaff] = useState<User | null>(null);
   const [editStaffPassword, setEditStaffPassword] = useState('');
+
+  // SMTP / Email Delivery Settings & Outbox State
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
+  const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
+  const [smtpPort, setSmtpPort] = useState('465');
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPass, setSmtpPass] = useState('');
+  const [smtpFrom, setSmtpFrom] = useState('');
+  const [smtpTestEmail, setSmtpTestEmail] = useState('');
+  const [smtpStatusMsg, setSmtpStatusMsg] = useState<{ type: 'success' | 'error'; text: string; previewUrl?: string } | null>(null);
+  const [smtpBusy, setSmtpBusy] = useState(false);
+  const [mailOutbox, setMailOutbox] = useState<Array<{
+    id: string;
+    to: string;
+    purpose: string;
+    mode: string;
+    status: string;
+    smtpError?: string;
+    sentAt: string;
+  }>>([]);
+
+  React.useEffect(() => {
+    if (activeTab !== 'settings') return;
+    void fetch('http://localhost:5000/api/mail/config')
+      .then(r => (r.ok ? r.json() : null))
+      .then(cfg => {
+        if (!cfg) return;
+        setSmtpConfigured(Boolean(cfg.configured));
+        if (cfg.host) setSmtpHost(cfg.host);
+        if (cfg.port) setSmtpPort(String(cfg.port));
+        if (cfg.user) setSmtpUser(cfg.user);
+        if (cfg.from) setSmtpFrom(cfg.from);
+      })
+      .catch(() => {});
+    void fetch('http://localhost:5000/api/mail/outbox')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (Array.isArray(d?.outbox)) setMailOutbox(d.outbox);
+      })
+      .catch(() => {});
+  }, [activeTab]);
 
   // Quick Notification Toast
   const [toastMsg, setToastMsg] = useState('');
@@ -429,17 +471,38 @@ export const SuperAdminDashboard: React.FC = () => {
       return;
     }
 
-    if (officialStudents.some(s => s.studentId.toUpperCase() === newStudentId.trim().toUpperCase())) {
+    const cleanManualId = newStudentId.trim().toUpperCase();
+    const manualIdMatch = cleanManualId.match(/^WCU\/(\d{4})\/([A-Z0-9]{4})$/i);
+    if (!manualIdMatch) {
       setManualAddError(
         language === 'am'
-          ? `የተማሪ መታወቂያ ${newStudentId} ቀደም ሲል በመዝገቡ ውስጥ ይገኛል::`
-          : `Duplicate Error: Student ID ${newStudentId} already exists in the official roster.`
+          ? 'የተማሪ መታወቂያ በ WCU/batch/**** ቅርጽ መሆን አለበት (ለምሳሌ፡ WCU/2024/0099)::'
+          : 'Student ID must strictly follow WCU/batch/**** format (e.g. WCU/2024/0099).'
+      );
+      return;
+    }
+
+    const selectedBatchYear = extractBatchYear(newStudentBatch);
+    if (selectedBatchYear && manualIdMatch[1] !== selectedBatchYear) {
+      setManualAddError(
+        language === 'am'
+          ? `የተማሪ መታወቂያ ባች (${manualIdMatch[1]}) ከመደበኛ ባች (${newStudentBatch}) ጋር እኩል መሆን አለበት (WCU/${selectedBatchYear}/${manualIdMatch[2]})::`
+          : `Student ID batch (${manualIdMatch[1]}) must equal selected Batch (${newStudentBatch}). Use WCU/${selectedBatchYear}/${manualIdMatch[2]}.`
+      );
+      return;
+    }
+
+    if (officialStudents.some(s => s.studentId.toUpperCase() === cleanManualId)) {
+      setManualAddError(
+        language === 'am'
+          ? `የተማሪ መታወቂያ ${cleanManualId} ቀደም ሲል በመዝገቡ ውስጥ ይገኛል::`
+          : `Duplicate Error: Student ID ${cleanManualId} already exists in the official roster.`
       );
       return;
     }
 
     addOfficialStudentSingle({
-      studentId: newStudentId.trim().toUpperCase(),
+      studentId: cleanManualId,
       studentCategory: 'SENIOR',
       fullName: newStudentNameEn.trim(),
       amharicName: newStudentNameAm.trim() || newStudentNameEn.trim(),
@@ -465,10 +528,15 @@ export const SuperAdminDashboard: React.FC = () => {
     e.preventDefault();
     if (!editingStudent) return;
 
+    const alignedStudentId =
+      editingStudent.studentId.trim().toUpperCase() === 'PENDING-ID'
+        ? 'PENDING-ID'
+        : alignStudentIdWithBatch(editingStudent.studentId, editingStudent.batch);
+
     updateOfficialStudentRecord(editingStudent.id, {
       fullName: editingStudent.fullName,
       amharicName: editingStudent.amharicName,
-      studentId: editingStudent.studentId,
+      studentId: alignedStudentId,
       collegeName: editingStudent.collegeName,
       departmentName: editingStudent.departmentName,
       batch: editingStudent.batch,
@@ -479,7 +547,11 @@ export const SuperAdminDashboard: React.FC = () => {
     });
 
     setEditingStudent(null);
-    showToast(language === 'am' ? 'የተማሪው መረጃ ተሻሽሏል!' : 'Student record updated successfully!');
+    showToast(
+      language === 'am'
+        ? `የተማሪው መረጃና መታወቂያ (${alignedStudentId}) ተሻሽሏል!`
+        : `Student record updated (ID aligned to batch: ${alignedStudentId})!`
+    );
   };
 
   // Helper: normalize Excel header lookups across flexible column names
@@ -577,10 +649,19 @@ export const SuperAdminDashboard: React.FC = () => {
       }
 
       const normalizedEntrance = rawEntranceId ? rawEntranceId.toUpperCase() : undefined;
+      const idYearMatch = rawStudentId.trim().match(/^WCU\/(\d{4})\/([A-Za-z0-9]{4})$/i);
+      const explicitBatchYear = extractBatchYear(batch);
+      const finalBatchYear = explicitBatchYear || (idYearMatch ? idYearMatch[1] : fallbackYear);
+      const resolvedBatch = batch || `Batch ${finalBatchYear}`;
       const normalizedStudentId =
         category === 'SENIOR'
-          ? (rawStudentId || `WCU/${fallbackYear}/${String(100 + index).padStart(4, '0')}`).toUpperCase()
-          : (rawStudentId && rawStudentId.toUpperCase() !== 'PENDING-ID' ? rawStudentId.toUpperCase() : 'PENDING-ID');
+          ? alignStudentIdWithBatch(
+              rawStudentId || `WCU/${finalBatchYear}/${String(100 + index).padStart(4, '0')}`,
+              resolvedBatch
+            )
+          : (rawStudentId && rawStudentId.toUpperCase() !== 'PENDING-ID'
+              ? alignStudentIdWithBatch(rawStudentId, resolvedBatch)
+              : 'PENDING-ID');
 
       const gender: 'MALE' | 'FEMALE' =
         rawGender.startsWith('F') || rawGender.includes('ሴት') ? 'FEMALE' : 'MALE';
@@ -619,7 +700,7 @@ export const SuperAdminDashboard: React.FC = () => {
             : category === 'FRESHMAN'
               ? 'Freshman Program'
               : 'Software Engineering'),
-        batch: batch || `Batch ${fallbackYear}`,
+        batch: resolvedBatch,
         semester: semester || 'Semester 1',
         gender,
         status: 'VERIFIED',
@@ -682,7 +763,7 @@ export const SuperAdminDashboard: React.FC = () => {
     const templateRows = [
       {
         Category: 'SENIOR',
-        'Student ID': 'WCU/2026/0501',
+        'Student ID': 'WCU/2024/0501',
         'Entrance ID': '',
         'National ID / FAN': '1234567890123501',
         'Full Name (EN)': 'Ermias Alemu Desta',
@@ -894,7 +975,7 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   // Add Staff User (Mandatory Photo, Phone & Password)
-  const handleAddStaffSubmit = (e: React.FormEvent) => {
+  const handleAddStaffSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStaffPhotoError('');
     if (!staffPhoto) {
@@ -911,7 +992,7 @@ export const SuperAdminDashboard: React.FC = () => {
     }
     if (!staffName || !staffEmail) return;
 
-    addStaffUser({
+    const created = addStaffUser({
       name: staffName.trim(),
       amharicName: staffNameAm.trim() || staffName.trim(),
       email: staffEmail.trim(),
@@ -923,19 +1004,35 @@ export const SuperAdminDashboard: React.FC = () => {
       avatar: staffPhoto
     });
 
-    setStaffSuccessMsg(language === 'am' ? `ሰራተኛ ${staffName} ከይለፍ ቃል ጋር ተመዝግቧል!` : `Staff member ${staffName} registered with login password & photo!`);
-    setTimeout(() => {
-      setShowAddStaffModal(false);
-      setStaffName('');
-      setStaffNameAm('');
-      setStaffEmail('');
-      setStaffPhone('');
-      setStaffPassword('');
-      setShowStaffPassword(false);
-      setStaffPhoto('');
-      setStaffPhotoError('');
+    setStaffSuccessMsg(
+      language === 'am'
+        ? `ሰራተኛ ${staffName} ተመዝግቧል! ጊዜያዊ መታወቂያ ወደ ${staffEmail.trim()} Gmail አድራሻ በመላክ ላይ...`
+        : `Staff member ${staffName} created! Sending Temporary ID to ${staffEmail.trim()} Gmail inbox...`
+    );
+
+    const dispatchRes = await created.dispatchPromise;
+    if (dispatchRes.success) {
+      setStaffSuccessMsg(
+        language === 'am'
+          ? `ሰራተኛ ${staffName} ተመዝግቧል! ጊዜያዊ መታወቂያ ወደ ${staffEmail.trim()} Gmail ኢንቦክስ ተልኳል።`
+          : `Staff ${staffName} added! Temporary ID sent strictly to ${staffEmail.trim()} Gmail inbox.`
+      );
+      setTimeout(() => {
+        setShowAddStaffModal(false);
+        setStaffName('');
+        setStaffNameAm('');
+        setStaffEmail('');
+        setStaffPhone('');
+        setStaffPassword('');
+        setShowStaffPassword(false);
+        setStaffPhoto('');
+        setStaffPhotoError('');
+        setStaffSuccessMsg('');
+      }, 4000);
+    } else {
       setStaffSuccessMsg('');
-    }, 1200);
+      setStaffPhotoError(dispatchRes.message);
+    }
   };
 
   // Add Dormitory Block Submit
@@ -1617,6 +1714,17 @@ export const SuperAdminDashboard: React.FC = () => {
                         <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[9px] font-bold">
                           {stu.studentCategory || 'SENIOR'}
                         </span>
+                        {stu.studentId !== 'PENDING-ID' && (
+                          <span
+                            className={`inline-block mt-0.5 ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                              isStudentIdMatchingBatch(stu.studentId, stu.batch)
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                            }`}
+                          >
+                            {isStudentIdMatchingBatch(stu.studentId, stu.batch) ? 'Batch ID OK' : 'Batch Mismatch'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center space-x-2.5">
@@ -1779,6 +1887,20 @@ export const SuperAdminDashboard: React.FC = () => {
                     ? `${filteredStudents.length} / ${officialStudents.length} ተማሪዎች`
                     : `Showing ${filteredStudents.length} of ${officialStudents.length} Students`}
                 </span>
+                <button
+                  onClick={() => {
+                    const updated = alignAllStudentIdsToBatch();
+                    showToast(
+                      language === 'am'
+                        ? `የሁሉም ተማሪዎች መታወቂያ (WCU/batch/****) ከባቻቸው ጋር ተስተካክሏል (${updated} ተስተካክሏል)!`
+                        : `All student IDs verified & aligned to WCU/<batch>/**** (${updated} record(s) fixed).`
+                    );
+                  }}
+                  className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>{language === 'am' ? 'መታወቂያዎችን ከባች ጋር አስተካክል' : 'Align IDs to Batch'}</span>
+                </button>
                 <button
                   onClick={() => setShowAddStudentModal(true)}
                   className="px-3 py-2 bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
@@ -2411,6 +2533,14 @@ export const SuperAdminDashboard: React.FC = () => {
                                 <span className={`w-1.5 h-1.5 rounded-full mr-1 ${staff.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-red-500'}`} />
                                 {staff.status === 'ACTIVE' ? t('status.ACTIVE') : t('status.SUSPENDED')}
                               </span>
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${staff.emailVerified === false
+                                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-600/40'
+                                  : 'bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-300 dark:border-sky-600/40'
+                                }`}>
+                                {staff.emailVerified === false
+                                  ? (language === 'am' ? 'ኢሜይል ማረጋገጫ በመጠባበቅ ላይ' : 'Email Pending Verification')
+                                  : (language === 'am' ? 'ኢሜይል የተረጋገጠ' : 'Email Verified')}
+                              </span>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -2868,6 +2998,224 @@ export const SuperAdminDashboard: React.FC = () => {
                 {language === 'am' ? '💾 ባክአፕ ፍጠር' : '💾 Create Backup Snapshot'}
               </button>
             </div>
+          </div>
+
+          {/* Email Delivery (SMTP) & Temporary ID Mailer Settings */}
+          <div className="p-5 rounded-2xl bg-sky-50/70 dark:bg-slate-950/70 border border-sky-200 dark:border-sky-800/50 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center space-x-2.5">
+                <Mail className="w-5 h-5 text-sky-600 dark:text-sky-400" />
+                <div>
+                  <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                    {language === 'am' ? 'የኢሜይል መላኪያ (SMTP) ቅንብር' : 'Email Delivery (SMTP) Configuration'}
+                  </h4>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {language === 'am'
+                      ? 'ጊዜያዊ መታወቂያ (Temporary ID) ወደ ተማሪዎችና ሰራተኞች እውነተኛ ኢሜይል ሳጥን እንዲደርስ ያዋቅሩ'
+                      : 'Configure Gmail or university SMTP so Temporary IDs deliver straight to real user email inboxes.'}
+                  </p>
+                </div>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold font-mono border ${
+                smtpConfigured
+                  ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
+              }`}>
+                {smtpConfigured ? 'GMAIL SMTP ACTIVE' : 'GMAIL SMTP NOT CONFIGURED'}
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
+              <div className="font-bold text-slate-900 dark:text-white">How to connect Gmail so Temporary IDs deliver straight to Gmail inboxes:</div>
+              <div>1. Open your Google Account → <strong>Security</strong> → enable <strong>2-Step Verification</strong>.</div>
+              <div>2. Open <strong>App passwords</strong>, create an app password (e.g. "Wachemo Portal"), and paste the 16-character password below.</div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setSmtpHost('smtp.gmail.com');
+                  setSmtpPort('465');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-sky-300 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 cursor-pointer"
+              >
+                Gmail Preset (smtp.gmail.com:465)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSmtpHost('smtp.office365.com');
+                  setSmtpPort('587');
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-sky-300 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 cursor-pointer"
+              >
+                Outlook / Office 365 (587)
+              </button>
+            </div>
+
+            {smtpStatusMsg && (
+              <div className={`p-3 rounded-xl border text-xs space-y-1 ${
+                smtpStatusMsg.type === 'success'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-red-50 dark:bg-red-950/50 border-red-300 dark:border-red-700 text-red-800 dark:text-red-200'
+              }`}>
+                <p>{smtpStatusMsg.text}</p>
+                {smtpStatusMsg.previewUrl && (
+                  <a
+                    href={smtpStatusMsg.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-600 text-white font-bold text-[11px] hover:bg-sky-700"
+                  >
+                    Open Sent Test Email
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">SMTP Host</label>
+                <input
+                  type="text"
+                  value={smtpHost}
+                  onChange={(e) => setSmtpHost(e.target.value)}
+                  placeholder="smtp.gmail.com"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">SMTP Port</label>
+                <input
+                  type="number"
+                  value={smtpPort}
+                  onChange={(e) => setSmtpPort(e.target.value)}
+                  placeholder="465 or 587"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Sender Email / Username</label>
+                <input
+                  type="email"
+                  value={smtpUser}
+                  onChange={(e) => setSmtpUser(e.target.value)}
+                  placeholder="yourname@gmail.com"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">App Password / SMTP Password</label>
+                <input
+                  type="password"
+                  value={smtpPass}
+                  onChange={(e) => setSmtpPass(e.target.value)}
+                  placeholder="16-char Gmail App Password"
+                  className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={smtpBusy}
+                onClick={async () => {
+                  setSmtpBusy(true);
+                  setSmtpStatusMsg(null);
+                  try {
+                    const res = await fetch('http://localhost:5000/api/mail/config', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        host: smtpHost,
+                        port: Number(smtpPort),
+                        user: smtpUser,
+                        pass: smtpPass,
+                        from: smtpFrom || smtpUser,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                      setSmtpConfigured(true);
+                      setSmtpStatusMsg({ type: 'success', text: data.message });
+                    } else {
+                      setSmtpStatusMsg({ type: 'error', text: data.error || 'Failed to verify SMTP.' });
+                    }
+                  } catch {
+                    setSmtpStatusMsg({ type: 'error', text: 'Cannot reach backend server on port 5000.' });
+                  } finally {
+                    setSmtpBusy(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {smtpBusy ? 'Verifying...' : 'Save & Verify SMTP'}
+              </button>
+
+              <input
+                type="email"
+                value={smtpTestEmail}
+                onChange={(e) => setSmtpTestEmail(e.target.value)}
+                placeholder="recipient@gmail.com (for test)"
+                className="flex-1 min-w-[180px] px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+              <button
+                type="button"
+                disabled={smtpBusy}
+                onClick={async () => {
+                  setSmtpBusy(true);
+                  setSmtpStatusMsg(null);
+                  try {
+                    const target = smtpTestEmail.trim() || smtpUser.trim();
+                    const res = await fetch('http://localhost:5000/api/mail/test', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ to: target }),
+                    });
+                    const data = await res.json();
+                    setSmtpStatusMsg({
+                      type: res.ok && data.success ? 'success' : 'error',
+                      text: data.message || data.error || 'Failed to send test email.',
+                    });
+                    const outRes = await fetch('http://localhost:5000/api/mail/outbox');
+                    if (outRes.ok) {
+                      const outData = await outRes.json();
+                      if (Array.isArray(outData.outbox)) setMailOutbox(outData.outbox);
+                    }
+                  } catch {
+                    setSmtpStatusMsg({ type: 'error', text: 'Test email request failed.' });
+                  } finally {
+                    setSmtpBusy(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl border border-sky-400 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/40 text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                Send Test Email
+              </button>
+            </div>
+
+            {mailOutbox.length > 0 && (
+              <div className="pt-2 border-t border-sky-200 dark:border-slate-800 space-y-2">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Recent Verification Emails ({mailOutbox.length})
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-1.5">
+                  {mailOutbox.slice(0, 6).map(item => (
+                    <div key={item.id} className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div>
+                        <span className="font-semibold text-slate-900 dark:text-white">{item.to}</span>
+                        <span className="mx-1.5 text-slate-500">({item.purpose})</span>
+                        <span className={`font-bold ${item.status === 'SENT' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                          [{item.status || item.mode}]
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3438,9 +3786,9 @@ export const SuperAdminDashboard: React.FC = () => {
                     <label className="block text-slate-700 dark:text-slate-300 mb-1 font-bold">{t('table.studentId')} *</label>
                     <input
                       type="text"
-                      placeholder="e.g. WCU/2026/0099"
+                      placeholder={`e.g. WCU/${extractBatchYear(newStudentBatch) || '2026'}/0099`}
                       value={newStudentId}
-                      onChange={(e) => setNewStudentId(e.target.value)}
+                      onChange={(e) => setNewStudentId(e.target.value.toUpperCase())}
                       className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-900 dark:text-white font-mono"
                       required
                     />

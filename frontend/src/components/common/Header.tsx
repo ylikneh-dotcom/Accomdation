@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { UserRole } from '../../types';
+import { AskAiModal } from './AskAiModal';
 import { 
   ShieldCheck, 
   LogOut, 
@@ -13,7 +14,8 @@ import {
   Package,
   Sun,
   Moon,
-  Globe
+  Globe,
+  Sparkles
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -24,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
   const { currentUser, role, logout } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const [showAiModal, setShowAiModal] = useState(false);
 
   const roleLabels: Record<UserRole, { label: string; amharic: string; icon: any; color: string }> = {
     SUPER_ADMIN: { label: 'Super Admin', amharic: 'ዋና አስተዳዳሪ', icon: ShieldCheck, color: 'text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10' },
@@ -65,8 +68,18 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
           </div>
         </div>
 
-        {/* Right Side Controls: Only Single Language Switcher, Theme Toggle, Session Action */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        {/* Right Side Controls: Ask AI, Language Switcher, Theme Toggle, Session Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Ask AI Assistant Button (Language-sensitive, available on Login/Register pages) */}
+          <button
+            type="button"
+            onClick={() => setShowAiModal(true)}
+            className="flex items-center space-x-1 px-2 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-gradient-to-r from-sky-500/10 to-blue-500/10 hover:from-sky-500/20 hover:to-blue-500/20 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-500/40 transition cursor-pointer shrink-0"
+            title={language === 'am' ? 'የዋቸሞ ኤአይ ረዳትን ይጠይቁ' : 'Ask Campus AI Assistant'}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-pulse" />
+            <span className="hidden min-[380px]:inline">{language === 'am' ? 'ኤአይ ረዳት' : 'Ask AI'}</span>
+          </button>
           
           {/* Language Toggle: Only ONE language displayed (EN or AM) at a time per user requirement */}
           <button
@@ -117,6 +130,7 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateHome }) => {
           )}
         </div>
       </div>
+      <AskAiModal isOpen={showAiModal} onClose={() => setShowAiModal(false)} />
     </header>
   );
 };

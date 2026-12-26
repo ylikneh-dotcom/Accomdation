@@ -30,6 +30,8 @@ export interface User {
   phone?: string;
   avatar?: string;
   status?: 'ACTIVE' | 'PENDING' | 'SUSPENDED';
+  temporaryId?: string;
+  emailVerified?: boolean;
   assignedDormId?: string;
   assignedDormName?: string;
   assignedArea?: string;

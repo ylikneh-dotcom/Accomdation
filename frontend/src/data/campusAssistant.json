@@ -61,8 +61,8 @@
         "id", "format", "student id", "wcu", "batch", "id number", "id format",
         "መታወቂያ", "ቅርጽ", "የተማሪ መታወቂያ", "ቅርፅ", "ቁጥር"
       ],
-      "responseEn": "Official Wachemo University Student ID format is strictly: WCU/batch/**** (e.g. WCU/2026/0001, WCU/2026/0002). The batch component matches your official entry year (e.g., 2026). When registering or logging into your portal, you must always provide this exact WCU format to ensure automated verification against the registrar roster.",
-      "responseAm": "ይፋዊ የዋቸሞ ዩኒቨርሲቲ የተማሪ መታወቂያ ቅርጽ፡ WCU/batch/**** (ለምሳሌ፡ WCU/2026/0001፣ WCU/2026/0002) መሆን አለበት:: ባች የገቡበትን ዓመት (2026 ወይም 2019 ዓ.ም) ይወክላል:: ለመመዝገብም ሆነ ወደ ሲስተሙ ለመግባት ይህንን ትክክለኛ ቅርጽ መጠቀም የግድ ነው::",
+      "responseEn": "Official Wachemo University Student ID format is strictly: WCU/batch/**** (e.g. WCU/2024/0001 for Batch 2024, WCU/2026/0001 for Batch 2026). The batch component must strictly equal your official entry Batch year. When registering or logging into your portal, you must always provide this exact WCU format matching your Batch to ensure automated self-verification against the Admin registrar file.",
+      "responseAm": "ይፋዊ የዋቸሞ ዩኒቨርሲቲ የተማሪ መታወቂያ ቅርጽ፡ WCU/batch/**** (ለምሳሌ፡ ለ2024 ባች WCU/2024/0001፣ ለ2026 ባች WCU/2026/0001) መሆን አለበት:: በመታወቂያው ላይ ያለው ዓመት ከመደበኛው ባች ጋር እኩል መሆን አለበት::",
       "action": "REGISTER"
     },
     {
@@ -81,8 +81,8 @@
         "login", "sign in", "portal", "account", "access", "password", "credentials", "authenticate",
         "ግባ", "መግቢያ", "መለያ", "ይለፍ ቃል", "ፖርታል", "አካውንት"
       ],
-      "responseEn": "To access the Wachemo University Portal, enter: (1) Students: Your official Student ID (e.g. WCU/2026/0001) + your password, (2) Staff & Administrators: Your official institutional email (e.g. admin@wachemo.edu.et) + staff password. Role-based routing automatically directs you to Super Admin, Proctor, Accommodation Officer, Property Manager, Maintenance Staff, or Student Dashboard.",
-      "responseAm": "ወደ ዋቸሞ ዩኒቨርሲቲ ፖርታል ለመግባት፡ (1) ተማሪዎች፡ ይፋዊ የተማሪ መታወቂያ (ለምሳሌ፡ WCU/2026/0001) እና የይለፍ ቃል፣ (2) ሰራተኞችና አስተዳዳሪዎች፡ ይፋዊ ሰራተኛ ኢሜይል (ለምሳሌ፡ admin@wachemo.edu.et) ይጠቀሙ:: ሲስተሙ በስልጣን እርከንዎ መሰረት በቀጥታ ወደ ተገቢው ዳሽቦርድ ይመራዎታል::",
+      "responseEn": "To access the Wachemo University Portal, enter: (1) Students: Your official Student ID (e.g. WCU/2024/0001) + your password, (2) Staff & Administrators: Your official institutional email (e.g. admin@wachemo.edu.et) + staff password. Role-based routing automatically directs you to Super Admin, Proctor, Accommodation Officer, Property Manager, Maintenance Staff, or Student Dashboard.",
+      "responseAm": "ወደ ዋቸሞ ዩኒቨርሲቲ ፖርታል ለመግባት፡ (1) ተማሪዎች፡ ይፋዊ የተማሪ መታወቂያ (ለምሳሌ፡ WCU/2024/0001) እና የይለፍ ቃል፣ (2) ሰራተኞችና አስተዳዳሪዎች፡ ይፋዊ ሰራተኛ ኢሜይል (ለምሳሌ፡ admin@wachemo.edu.et) ይጠቀሙ:: ሲስተሙ በስልጣን እርከንዎ መሰረት በቀጥታ ወደ ተገቢው ዳሽቦርድ ይመራዎታል::",
       "action": "LOGIN"
     },
     {

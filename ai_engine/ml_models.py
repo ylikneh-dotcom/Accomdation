@@ -1,8 +1,9 @@
-"""Real Python scikit-learn Machine Learning models for Wachemo University."""
+"""Real-Time PostgreSQL-Driven Python Scikit-Learn Machine Learning Engine for Wachemo University."""
 
 from __future__ import annotations
 
-import os
+import platform
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -16,331 +17,186 @@ from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import FeatureUnion, Pipeline
 
+from db import fetch_snapshot, log_ai_chat, log_ai_model_run, test_db_connection
+
 MODELS_DIR = Path(__file__).resolve().parent / "saved_models"
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
-BUNDLE_PATH = MODELS_DIR / "wachemo_ml_bundle.joblib"
+BUNDLE_PATH = MODELS_DIR / "wachemo_pg_ml_bundle.joblib"
 
 
-# ==============================================================================
-# 1. CAMPUS BILINGUAL NLP INTENT & SEMANTIC CLASSIFIER
-#    Uses combined Word (1-2 gram) + Char_wb (3-5 gram) TF-IDF + LogisticRegression
-#    so paraphrased questions, typos, and Amharic queries classify accurately.
-# ==============================================================================
-
-INTENT_CORPUS: Dict[str, Dict[str, Any]] = {
+BASE_INTENTS: Dict[str, Dict[str, Any]] = {
     "intent_greeting": {
         "utterances": [
             "hello", "hi there", "good morning", "good afternoon", "hey ai",
-            "who are you", "what can you do", "help me please", "thanks", "thank you",
-            "selam", "selam neh", "endemin aleh", "ሰላም", "ታዲያስ", "እንዴት ነህ",
-            "ማን ነህ", "ምን መርዳት ትችላለህ", "አመሰግናለሁ"
+            "who are you", "what can you do", "help me", "selam", "ሰላም", "ታዲያስ", "ማን ነህ",
         ],
-        "responseEn": (
-            "Hello! I am the Wachemo University Python Machine Learning AI Assistant (powered by scikit-learn TF-IDF + LogisticRegression). "
-            "Ask me naturally about student registration, 16-digit National ID/FAN, CR80 ID cards, step-by-step dormitory placement, curfew hours, maintenance repairs, or campus properties."
-        ),
-        "responseAm": (
-            "ሰላም! እኔ በPython የማሽን ለርኒንግ (scikit-learn ML) የምሰራ የዋቸሞ ዩኒቨርሲቲ ኤአይ ረዳት ነኝ:: "
-            "ስለ ተማሪ ምዝገባ፣ 16-አሃዝ ብሔራዊ መታወቂያ (FAN)፣ CR80 መታወቂያ ካርድ፣ የዶርም ምደባ፣ የበር ሰዓት፣ የጥገና ጥያቄ ወይም የንብረት መዝገብ በፈለጉት አገላለጽ ይጠይቁኝ::"
-        ),
         "action": None,
     },
-    "intent_student_id": {
+    "intent_student_stats": {
         "utterances": [
-            "what is the official student id format",
-            "how is my student id generated",
-            "wcu id number pattern",
-            "batch student id card",
-            "how does id card generation work",
-            "can i generate cr80 front and back id card",
-            "how many times can i print my student id card",
-            "lost id card generate again",
-            "international standard id size front and back",
-            "ይፋዊ የተማሪ መታወቂያ ቅርጽ ምን ይመስላል",
-            "የተማሪ መታወቂያ ካርድ እንዴት ይዘጋጃል",
-            "የፊትና የጀርባ መታወቂያ ካርድ ስንት ጊዜ ይወጣል",
-            "wcu id ቁጥር እንዴት ይሰጣል"
+            "how many students are registered", "total official students count",
+            "how many freshman or remedial students", "students in software engineering",
+            "list colleges and departments in database", "how many students by college or batch",
+            "flagged or verified student records", "student statistics from database",
+            "ስንት ተማሪዎች ተመዝግበዋል", "በኮሌጅ ወይም በዲፓርትመንት ስንት ተማሪ አለ", "የፍሬሽማን ተማሪዎች ብዛት",
+            "የሪሜዲያል ተማሪዎች ስንት ናቸው", "በባች እና በዲፓርትመንት የተማሪዎች ብዛት", "ጠቅላላ ተማሪዎች ስንት ናቸው"
         ],
-        "responseEn": (
-            "Official Student IDs follow the format WCU/<year>/**** (for example WCU/2026/0001). "
-            "Freshman and Remedial students receive their permanent WCU/<registration-year>/**** ID automatically after Entrance ID + Full Name + 16-digit National ID (FAN) verification. "
-            "Your international-size CR80 Front & Back ID card (85.60 x 53.98 mm) can be generated strictly once from the Student Dashboard."
-        ),
-        "responseAm": (
-            "ይፋዊ የተማሪ መታወቂያ ቁጥር WCU/ዓመት/**** (ለምሳሌ WCU/2026/0001) ቅርጽ አለው:: "
-            "ለፍሬሽማንና ሪሜዲያል ተማሪዎች የመግቢያ መታወቂያ (Entrance ID)፣ ሙሉ ስም እና 16-አሃዝ ብሔራዊ መታወቂያ (FAN) ሲረጋገጥ ሲስተሙ በራስ-ሰር WCU/ዓመት/**** ይፈጥራል:: "
-            "የፊትና የጀርባ CR80 መታወቂያ ካርድ (85.60 × 53.98 mm) አንድ ጊዜ ብቻ ይመነጫል::"
-        ),
-        "action": "REGISTER",
+        "action": None,
     },
-    "intent_registration": {
+    "intent_dorm_availability": {
         "utterances": [
-            "how do i register as a new student",
-            "freshman and remedial student signup steps",
-            "do freshman students need department or semester to register",
-            "why does registration ask for national id 16 digits fan",
-            "i forgot to put phone number in registration",
-            "senior student registration requirements",
-            "entrance id verification failed",
-            "enroll for academic year 2026 2027",
-            "upload photo during student registration",
-            "አዲስ ፍሬሽማን ወይም ሪሜዲያል ተማሪ እንዴት ይመዘገባል",
-            "16 አሃዝ ብሔራዊ መታወቂያ fan ምንድነው",
-            "ለምዝገባ ስልክ ቁጥር እና ፎቶ ያስፈልጋል",
-            "ለ 2026 27 እንዴት እመዘገባለሁ"
+            "which dormitories have available beds", "free beds for female students",
+            "available rooms in block 45 or block 46", "dormitory bed capacity and occupancy",
+            "open accessible ground floor rooms", "how many beds are left in dorms",
+            "ነፃ አልጋ ያላቸው ዶርሞች የትኞቹ ናቸው", "ለሴቶች ወይም ለወንዶች ክፍት ክፍል አለ", "የዶርም አልጋ አጠቃቀም ስንት ነው",
+            "ክፍት ዶርም እና አልጋ አለ", "ብሎክ 45 ወይም ብሎክ 46 ስንት ነፃ አልጋ አለው"
         ],
-        "responseEn": (
-            "Select your intake type on the Register page: (1) Senior Students verify Student ID, Full Name, College, Department, Batch, Semester, Phone Number, and Photo. "
-            "(2) Freshman & Remedial Students only enter Entrance ID, Full Name, mandatory 16-digit National ID (FAN), Phone Number, Photo, and Password (no College/Department/Batch/Semester needed — batch year and WCU/<year>/**** ID are generated automatically from your registration date)."
-        ),
-        "responseAm": (
-            "በምዝገባ ገጽ ላይ የተማሪ ምድብዎን ይምረጡ፡ (1) ነባር (Senior) ተማሪዎች መታወቂያ፣ ሙሉ ስም፣ ኮሌጅ፣ ዲፓርትመንት፣ ባች፣ ሴሚስተር፣ ስልክና ፎቶ ያስገባሉ:: "
-            "(2) ፍሬሽማንና ሪሜዲያል ተማሪዎች የመግቢያ መታወቂያ (Entrance ID)፣ ሙሉ ስም፣ 16-አሃዝ ብሔራዊ መታወቂያ (FAN)፣ ስልክ ቁጥር፣ ፎቶና የይለፍ ቃል ብቻ ይሞላሉ — ባች እና WCU/ዓመት/**** መታወቂያ በምዝገባ ቀን በራስ-ሰር ይፈጠራሉ::"
-        ),
-        "action": "REGISTER",
-    },
-    "intent_login_auth": {
-        "utterances": [
-            "how do i sign in to my portal",
-            "where do staff members log in",
-            "student login credentials id and password",
-            "cannot login to dormitory dashboard",
-            "staff password created by admin",
-            "i have an account already how to access dashboard",
-            "ወደ ፖርታል እንዴት እገባለሁ",
-            "የመግቢያ መታወቂያና የይለፍ ቃል",
-            "ሰራተኛ እንዴት ይገባል",
-            "መግባት አልቻልኩም"
-        ],
-        "responseEn": (
-            "Open Sign In: Students authenticate with their official Student ID (e.g., WCU/2026/0001) and password. "
-            "Staff and Administrators (Super Admin, Proctor, Accommodation Officer, Property Manager, Maintenance Staff) sign in with their official email and password set during provisioning."
-        ),
-        "responseAm": (
-            "ለመግባት Sign In ይጫኑ፡ ተማሪዎች በይፋዊ መታወቂያቸው (ለምሳሌ WCU/2026/0001) እና በይለፍ ቃላቸው ይገባሉ:: "
-            "ሰራተኞችና አስተዳዳሪዎች ደግሞ በተቋማዊ ኢሜይላቸውና በአስተዳዳሪ የተሰጠው የይለፍ ቃል ይገባሉ::"
-        ),
         "action": "LOGIN",
     },
     "intent_dorm_allocation": {
         "utterances": [
-            "how does the ai room allocation algorithm work",
-            "how are students placed in dormitory rooms",
-            "step by step room assignment rules department batch college",
-            "is preferred floor question still in application",
-            "special medical disability ground floor room priority",
-            "which block is for male and female dorms",
-            "who will be my roommate",
-            "when will i get my bed and room number",
-            "የዶርም አልጋ ምደባ በአይ እንዴት ይሰራል",
-            "ከማን ጋር አንድ ክፍል እመደባለሁ",
-            "የአካል ጉዳት ወይም ልዩ ፍላጎት ላላቸው 1ኛ ፎቅ",
-            "ብሎክ 45 እና ብሎክ 46 የማን ናቸው"
+            "how does room allocation work", "where is my assigned room and bed",
+            "who are my roommates", "step by step department batch college placement",
+            "special medical disability room assignment", "pending accommodation applications",
+            "የእኔ የተመደበ ዶርም እና ክፍል የት ነው", "ከማን ጋር እኖራለሁ", "የዶርም ምደባ እንዴት ይሰራል",
+            "የተመደብኩበት ክፍል እና አልጋ የት ነው", "ለልዩ ፍላጎት ተማሪዎች 1ኛ ፎቅ ምደባ"
         ],
-        "responseEn": (
-            "Accommodation placement runs automatically with strict gender-separated blocks (Block 45 Men, Block 46 Women) in step-by-step order, except Special Cases: "
-            "Priority 0 (Special Medical/Disability Override) assigns accessible ground-floor beds immediately. "
-            "Otherwise: Step 1 matches Same Department & Same Batch peers -> Step 2 falls back to Same Department -> Step 3 falls back to Same College -> Step 4 opens a clean room for new cohorts."
-        ),
-        "responseAm": (
-            "የዶርም ምደባ በፆታ በተለዩ ህንጻዎች (ብሎክ 45 ወንዶች፣ ብሎክ 46 ሴቶች) ከልዩ ፍላጎት (Special Case) በቀር በቅደም ተከተል ይሰራል፡ "
-            "ቅድሚያ 0 (ልዩ የጤና/አካል ጉዳት) ወዲያውኑ 1ኛ ፎቅ ተደራሽ አልጋ ይሰጣል:: "
-            "ያለበለዚያ፡ ደረጃ 1 ተመሳሳይ ዲፓርትመንትና ባች → ደረጃ 2 ተመሳሳይ ዲፓርትመንት → ደረጃ 3 ተመሳሳይ ኮሌጅ → ደረጃ 4 አዲስ ክፍል በቅደም ተከተል ይመድባል::"
-        ),
         "action": "LOGIN",
+    },
+    "intent_maintenance_status": {
+        "utterances": [
+            "what maintenance issues or complaints exist right now", "urgent repair tickets",
+            "water plumbing or electricity problems in dorms", "predictive maintenance risk blocks",
+            "how do i submit a repair complaint", "which block has highest failure risk",
+            "አሁን ያሉ የጥገና ችግሮች ምንድናቸው", "ከፍተኛ የጥገና ስጋት ያለበት ብሎክ የቱ ነው", "ብልሽት እንዴት ሪፖርት አደርጋለሁ",
+            "የውሃ ወይም የመብራት ብልሽት ጥገና", "የጥገና ቅሬታዎችን አሳይ"
+        ],
+        "action": "LOGIN",
+    },
+    "intent_property_inventory": {
+        "utterances": [
+            "how many university properties are tracked", "assets needing repair or damaged",
+            "show inventory equipment furniture beds microscopes computers",
+            "which materials are in block 45 or engineering lab", "property condition summary",
+            "ስንት ቋሚ ንብረቶች ተመዝግበዋል", "ጥገና የሚፈልጉ እቃዎች የትኞቹ ናቸው", "የንብረት ዝርዝር ሁኔታ",
+            "የዩኒቨርሲቲ ንብረቶች እና እቃዎች ብዛት", "የተበላሹ ንብረቶች አሉ"
+        ],
+        "action": "LOGIN",
+    },
+    "intent_registration": {
+        "utterances": [
+            "how do i register as freshman or remedial student", "what is national id fan 16 digits",
+            "senior student registration requirements", "phone number required for registration",
+            "wcu id generation on registration date", "cr80 front and back student id card",
+            "አዲስ ተማሪ እንዴት ይመዘገባል", "ብሔራዊ መታወቂያ 16 ቁጥር fan ምንድነው", "የተማሪ መታወቂያ ካርድ",
+            "ፍሬሽማን እና ሪሜዲያል ምዝገባ", "የመታወቂያ ቅርጽ WCU"
+        ],
+        "action": "REGISTER",
     },
     "intent_curfew_security": {
         "utterances": [
-            "what are the dorm curfew hours and gate pass rules",
-            "when do campus dormitory gates close at night",
-            "how does the qr gate pass work",
-            "proctor scanning qr code at the gate",
-            "late entry permission rules",
-            "የዶርም መግቢያ ሰዓትና የበር ደንብ ስንት ነው",
-            "በሩ ማታ ስንት ሰዓት ይዘጋል",
-            "የqr ኮድ መግቢያ ፈቃድ እንዴት ይሰራል"
+            "what time do dormitory gates close", "curfew hours and qr gate pass",
+            "proctor gate verification rules", "campus contact phone hosanna location",
+            "የዶርም በር መዝጊያ ሰዓት ስንት ነው", "የqr ኮድ መግቢያ ፈቃድ", "ዋቸሞ ዩኒቨርሲቲ የት ነው",
+            "የካምፓስ ስልክ ቁጥር እና አድራሻ", "ማታ በር መቼ ይዘጋል"
         ],
-        "responseEn": (
-            "Dormitory curfew is strictly 9:30 PM (3:30 local evening time) nightly. "
-            "Students present their digital QR Gate Pass from the Student Portal, and Proctors scan it live via camera at the dormitory gate to verify photo, room, and entry status."
-        ),
-        "responseAm": (
-            "የዶርም መግቢያ በር በየቀኑ ምሽት 3:30 (9:30 PM) በጥብቅ ይዘጋል:: "
-            "ተማሪዎች ከፖርታላቸው ያገኙትን ዲጂታል የQR መግቢያ ፈቃድ ሲያሳዩ ፕሮክተሮች በቀጥታ ካሜራ ቃኝተው መግቢያን ያረጋግጣሉ::"
-        ),
         "action": None,
     },
-    "intent_maintenance_complaints": {
+    "intent_ml_telemetry": {
         "utterances": [
-            "how do i report a broken facility or plumbing issue",
-            "water leak broken pipe bathroom toilet repair",
-            "electricity outage broken light socket switch",
-            "broken bed frame door lock or window glass",
-            "check maintenance repair ticket status",
-            "how long does facility repair take",
-            "predictive maintenance machine learning warning",
-            "የውሃ የመብራት ወይም የበር ብልሽት እንዴት ሪፖርት አደርጋለሁ",
-            "የተሰበረ አልጋ መብራት ወይም ቧንቧ ጥገና",
-            "የጥገና ቅሬታዬ ደረጃ ስንት ላይ ነው"
+            "how does machine learning work with postgresql", "show ai model accuracy and metrics",
+            "are you connected to real database data", "retrain models on database records",
+            "በpostgresql ዳታቤዝ እንዴት ይሰራል", "የማሽን ለርኒንግ ውጤትና ትክክለኛነት",
+            "የኤአይ ሞዴል እንዴት ይሰራል"
         ],
-        "responseEn": (
-            "Open Student Portal -> Maintenance Complaints, choose the defect category (Water/Plumbing, Electricity, Bed/Furniture, Internet/WiFi, Doors/Windows, Sanitation), describe the issue, and attach a photo. "
-            "Our Python ML complaint classifier scores urgency automatically, dispatches Maintenance Staff, and the Super Admin verifies fix completion bilaterally."
-        ),
-        "responseAm": (
-            "በተማሪ ፖርታል 'የጥገና ቅሬታ' ክፍል ውስጥ የብልሽቱን አይነት (ውሃ/ቧንቧ፣ መብራት፣ አልጋ/እቃ፣ ኢንተርኔት፣ በር/መስኮት) መርጠው ፎቶ አያይዘው ይላኩ:: "
-            "የPython ML ሞዴላችን አስቸኳይነቱን በራስ-ሰር ለይቶ ለጥገና ቡድን ይልካል::"
-        ),
-        "action": "LOGIN",
-    },
-    "intent_property_assets": {
-        "utterances": [
-            "how is university property inventory tracked",
-            "can property manager upload material photos",
-            "furniture mattress computer microscope pump transfer",
-            "view images of university equipment and assets",
-            "property condition report damaged missing",
-            "የዩኒቨርሲቲ ቋሚ ንብረት ምስልና ቁጥጥር እንዴት ይሰራል",
-            "አዲስ ንብረት ሲመዘገብ ፎቶ መጫን ይቻላል",
-            "የእቃ ዝውውር ከህንጻ ወደ ህንጻ"
-        ],
-        "responseEn": (
-            "The Property Manager tracks fixed assets (code WU-PROP-****) across dormitories, laboratories, and academic halls with material photo galleries, multi-image uploads upon registration, condition audits, and building-to-building transfers."
-        ),
-        "responseAm": (
-            "የንብረት አስተዳዳሪው ቋሚ ንብረቶችን (WU-PROP-****) ከነምስላቸው (ፎቶ ጋለሪ)፣ አዲስ እቃ ሲመዘገብ ብዙ ፎቶዎችን በመጫን፣ የሁኔታ ክትትልና የህንጻ-ወደ-ህንጻ ዝውውር ያከናውናል::"
-        ),
-        "action": "LOGIN",
-    },
-    "intent_location_campus": {
-        "utterances": [
-            "where is wachemo university located",
-            "hosanna campus address and phone number",
-            "emergency security hotline contact",
-            "how to contact university registrar",
-            "ዋቸሞ ዩኒቨርሲቲ የት ነው የሚገኘው",
-            "የሆሳዕና ካምፓስ ስልክ ቁጥር እና አድራሻ",
-            "የአደጋ ጊዜ ስልክ ስንት ነው"
-        ],
-        "responseEn": (
-            "Wachemo University is located in Hosanna, Central Ethiopia, serving over 20,000 students. "
-            "Campus Security & Help Desk: +251 46 555 2024 | Registrar Email: registrar@wachemo.edu.et."
-        ),
-        "responseAm": (
-            "ዋቸሞ ዩኒቨርሲቲ በማዕከላዊ ኢትዮጵያ በሆሳዕና ከተማ ይገኛል:: "
-            "የካምፓስ እገዛና ጥበቃ ስልክ፡ +251 46 555 2024 | ሬጅስትራር፡ registrar@wachemo.edu.et።"
-        ),
-        "action": None,
-    },
-    "intent_academic_year": {
-        "utterances": [
-            "what is the current academic year",
-            "ethiopian calendar 2019 semester schedule",
-            "batch 2026 intake schedule",
-            "when does semester 1 start",
-            "የአሁኑ የትምህርት ዘመን ስንት ነው",
-            "2019 ዓ ም ወይም 2026 27 አካዳሚክ ካላንደር"
-        ],
-        "responseEn": (
-            "Current Academic Year is 2026/27 (2019 E.C. Ethiopian Calendar), structured for Batch 2026 freshman/remedial intake and continuing senior cohorts across Semester 1 and Semester 2."
-        ),
-        "responseAm": (
-            "የአሁኑ የትምህርት ዘመን 2026/27 (2019 ዓ.ም) ነው:: ምዝገባና የዶርም ምደባ ለ2026 ባች እና ለነባር ተማሪዎች ተዘጋጅቷል::"
-        ),
-        "action": None,
-    },
-    "intent_ai_ml_engine": {
-        "utterances": [
-            "are you real ai or just json",
-            "how does machine learning work in this project",
-            "which python algorithms and libraries power this system",
-            "tell me about your scikit learn model training",
-            "is python ml running behind this chat",
-            "በእውነት በpython ማሽን ለርኒንግ ነው የሚሰራው",
-            "ኤአይ እንዴት ይማራል እና ይተነብያል"
-        ],
-        "responseEn": (
-            "Yes! This AI runs on a live Python 3.12 + scikit-learn Machine Learning backend (not static JSON keyword matching): "
-            "(1) Bilingual Word + Char-N-Gram TF-IDF + LogisticRegression NLP classifier for natural-language queries & typos, "
-            "(2) RandomForestRegressor trained on 1,500 student-room pairing feature vectors for dormitory compatibility scoring, and "
-            "(3) RandomForestClassifier + NLP severity classifier predicting facility maintenance risks dynamically."
-        ),
-        "responseAm": (
-            "አዎ! ይህ ኤአይ በቀጥታ በPython 3.12 እና scikit-learn የማሽን ለርኒንግ ሞዴሎች ይሰራል (በተጻፈ JSON ብቻ አይደለም)፡ "
-            "(1) Word + Char-N-Gram TF-IDF + LogisticRegression ለተፈጥሮ ቋንቋ መረዳት፣ "
-            "(2) በ1,500 መረጃዎች የሰለጠነ RandomForestRegressor ለክፍል ምደባ፣ እና "
-            "(3) RandomForestClassifier ለጥገና አደጋ ትንበያ ይጠቀማል::"
-        ),
         "action": None,
     },
 }
 
 
-# Granular knowledge snippets retrieved via TF-IDF cosine similarity for nuanced / multi-topic queries
-KNOWLEDGE_SNIPPETS: List[Dict[str, str]] = [
-    {
-        "topic": "freshman_remedial_reg",
-        "en": "Freshman and Remedial students register using only their Entrance ID, Official Full Name, mandatory 16-digit National ID (FAN), Phone Number, Photo, and Password — without selecting College, Department, Batch, or Semester.",
-        "am": "ፍሬሽማንና ሪሜዲያል ተማሪዎች ለምዝገባ Entrance ID፣ ሙሉ ስም፣ 16-አሃዝ ብሔራዊ መታወቂያ (FAN)፣ ስልክ ቁጥር፣ ፎቶና የይለፍ ቃል ብቻ ያስገባሉ (ኮሌጅ፣ ዲፓርትመንት፣ ባች እና ሴሚስተር አያስፈልጋቸውም)::"
-    },
-    {
-        "topic": "cr80_id_card",
-        "en": "The Student Identification Card follows the international ISO/IEC 7810 CR80 size (85.60 x 53.98 mm) with Front and Back pages, QR verification payload, FAN number, and can only be generated once per student.",
-        "am": "የተማሪ መታወቂያ ካርድ በዓለም አቀፍ CR80 (85.60 × 53.98 mm) መጠን ከፊትና ከጀርባ ገጽ ጋር፣ ከQR ኮድ እና ከFAN ጋር አንድ ጊዜ ብቻ ይመነጫል::"
-    },
-    {
-        "topic": "allocation_cascade",
-        "en": "Dormitory room assignment follows strict steps (except Special Medical/Disability Cases which receive Floor 1 accessible lower beds immediately): Step 1 Same Department & Same Batch -> Step 2 Same Department -> Step 3 Same College -> Step 4 New Cohort Room.",
-        "am": "የዶርም ምደባ (ከልዩ ፍላጎት ወይም 1ኛ ፎቅ ቅድሚያ በቀር) በቅደም ተከተል ይሄዳል፡ ደረጃ 1 ተመሳሳይ ዲፓርትመንትና ባች -> ደረጃ 2 ተመሳሳይ ዲፓርትመንት -> ደረጃ 3 ተመሳሳይ ኮሌጅ -> ደረጃ 4 አዲስ ክፍል::"
-    },
-    {
-        "topic": "no_preferred_floor",
-        "en": "Students no longer fill in a Preferred Floor question on the accommodation form; floor assignment is automatically handled by Special Case accessibility priority and cohort room grouping.",
-        "am": "በዶርም ማመልከቻ ቅጽ ላይ የተመራጭ ፎቅ ጥያቄ የለም፤ የፎቅ ምደባው በራስ-ሰር በልዩ ፍላጎትና በቡድን ደረጃ ይወሰናል::"
-    },
-    {
-        "topic": "admin_excel_upload",
-        "en": "The Super Admin can bulk-import students via real Excel workbooks (.xlsx, .xls, .csv) with preview & duplicate detection, download an .xlsx template, classify large rosters by College/Department/Batch/Category/Gender, and set passwords when adding staff members.",
-        "am": "ዋና አስተዳዳሪው በExcel (.xlsx/.xls/.csv) ፋይል ብዙ ተማሪዎችን በአንድ ጊዜ መጫን፣ ትልቅ የተማሪ ዝርዝርን በኮሌጅ/ዲፓርትመንት/ባች/ምድብ መለየት እና ለአዳዲስ ሰራተኞች የይለፍ ቃል መስጠት ይችላል::"
-    },
-    {
-        "topic": "property_images",
-        "en": "In the Property Manager dashboard, every campus material displays its photo thumbnail with an expandable multi-image lightbox gallery, and registering a new asset requires uploading one or more material images.",
-        "am": "በንብረት አስተዳዳሪ ዳሽቦርድ ውስጥ እያንዳንዱ ንብረት ከነምስሉ ይታያል፤ አዲስ ንብረት ሲመዘገብም የእቃውን ምስሎች መጫን ግዴታ ነው::"
-    },
-    {
-        "topic": "gender_blocks",
-        "en": "Male students are accommodated in Block 45 (Tewodros Hall) and female students in Block 46 (Taytu Hall), strictly gender-segregated.",
-        "am": "ወንድ ተማሪዎች በብሎክ 45 (ቴዎድሮስ ሆል) እንዲሁም ሴት ተማሪዎች በብሎክ 46 (ጣይቱ ሆል) በፆታ ተለይተው ይመደባሉ::"
-    },
-    {
-        "topic": "curfew_qr_gate",
-        "en": "Campus dormitory gates close at 9:30 PM (3:30 local evening time); proctors verify returning students via live camera QR Gate Pass scan.",
-        "am": "የዶርም በሮች ምሽት 3:30 (9:30 PM) ይዘጋሉ፤ ፕሮክተሮች የQR መግቢያ ፈቃድን በቀጥታ ካሜራ ያረጋግጣሉ::"
-    },
-]
-
-
-class WachemoMLSuite:
-    """Container for trained scikit-learn NLP, Allocation, and Maintenance ML models."""
+class PostgresMLSuite:
+    """Real-Time PostgreSQL-driven Scikit-Learn Machine Learning Engine."""
 
     def __init__(self) -> None:
         self.nlp_pipeline: Pipeline
         self.fact_vectorizer: TfidfVectorizer
-        self.fact_matrix: Any
+        self.fact_docs: List[Dict[str, str]] = []
+        self.fact_matrix: Any = None
         self.allocation_model: RandomForestRegressor
         self.complaint_nlp_model: Pipeline
         self.maintenance_risk_model: RandomForestClassifier
         self.metrics: Dict[str, Any] = {}
-        self._load_or_train()
+        self.train_from_database(save_bundle=True)
 
-    def _train_nlp_model(self) -> Tuple[Pipeline, float, int]:
+    def _build_dynamic_corpus_and_facts(self, snapshot: Optional[Dict[str, Any]]) -> Tuple[List[str], List[str], List[Dict[str, str]]]:
         texts: List[str] = []
         labels: List[str] = []
-        for intent_id, payload in INTENT_CORPUS.items():
-            for utt in payload["utterances"]:
+        facts: List[Dict[str, str]] = []
+
+        for intent_id, spec in BASE_INTENTS.items():
+            for utt in spec["utterances"]:
                 texts.append(utt.lower())
                 labels.append(intent_id)
+
+        if snapshot:
+            # Learn live entities directly from PostgreSQL tables so queries mentioning any college, dept, dorm, or asset route accurately
+            for col in snapshot.get("colleges", []):
+                c_name = str(col.get("name", ""))
+                c_code = str(col.get("code", ""))
+                if c_name:
+                    texts.append(f"how many students in {c_name.lower()} {c_code.lower()}")
+                    labels.append("intent_student_stats")
+                    facts.append({
+                        "en": f"College registered in PostgreSQL: {c_name} ({c_code}).",
+                        "am": f"በዳታቤዝ የተመዘገበ ኮሌጅ፡ {col.get('amharicName') or c_name} ({c_code})::",
+                    })
+
+            for dept in snapshot.get("departments", []):
+                d_name = str(dept.get("name", ""))
+                c_name = str(dept.get("collegeName", ""))
+                if d_name:
+                    texts.append(f"students in {d_name.lower()} department")
+                    labels.append("intent_student_stats")
+                    facts.append({
+                        "en": f"Department in PostgreSQL: {d_name} (under {c_name}).",
+                        "am": f"ዲፓርትመንት፡ {dept.get('amharicName') or d_name} ({c_name})::",
+                    })
+
+            for dorm in snapshot.get("dormitories", []):
+                dorm_name = str(dorm.get("name", ""))
+                blk = str(dorm.get("blockNumber", ""))
+                if dorm_name:
+                    texts.append(f"beds available in {dorm_name.lower()} block {blk.lower()}")
+                    labels.append("intent_dorm_availability")
+                    texts.append(f"maintenance issues in {dorm_name.lower()} block {blk.lower()}")
+                    labels.append("intent_maintenance_status")
+
+            for prop in snapshot.get("properties", []):
+                p_name = str(prop.get("name", ""))
+                p_bld = str(prop.get("buildingName", ""))
+                if p_name:
+                    texts.append(f"condition and location of {p_name.lower()} in {p_bld.lower()}")
+                    labels.append("intent_property_inventory")
+
+            # Incremental online learning from past high-confidence chat interactions in PostgreSQL
+            for chat in snapshot.get("chatLogs", []):
+                q = str(chat.get("query", "")).strip().lower()
+                intent = str(chat.get("intent", "")).strip()
+                conf = float(chat.get("confidence", 0.0) or 0.0)
+                if q and intent in BASE_INTENTS and conf >= 0.45:
+                    texts.append(q)
+                    labels.append(intent)
+
+        if not facts:
+            facts.append({
+                "en": "Wachemo University residential system tracks students, dormitories, properties, and maintenance tickets in PostgreSQL.",
+                "am": "የዋቸሞ ዩኒቨርሲቲ ሲስተም የተማሪዎችን፣ የዶርሞችን፣ የንብረቶችንና የጥገና ጥያቄዎችን መረጃ በPostgreSQL ያስተዳድራል::",
+            })
+
+        return texts, labels, facts
+
+    def _train_nlp_classifier(self, snapshot: Optional[Dict[str, Any]]) -> Tuple[Pipeline, TfidfVectorizer, Any, List[Dict[str, str]], float, int]:
+        texts, labels, facts = self._build_dynamic_corpus_and_facts(snapshot)
 
         vectorizer = FeatureUnion(
             [
@@ -356,77 +212,131 @@ class WachemoMLSuite:
         )
         pipeline.fit(texts, labels)
         skf = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
-        cv_scores = cross_val_score(pipeline, texts, labels, cv=skf, scoring="accuracy")
-        return pipeline, float(np.mean(cv_scores)), len(texts)
+        cv_acc = float(np.mean(cross_val_score(pipeline, texts, labels, cv=skf, scoring="accuracy")))
 
-    def _train_allocation_model(self) -> Tuple[RandomForestRegressor, float, int]:
+        fact_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
+        fact_mat = fact_vec.fit_transform([f"{f['en']} {f['am']}".lower() for f in facts])
+        return pipeline, fact_vec, fact_mat, facts, cv_acc, len(texts)
+
+    def _train_allocation_regressor(self, snapshot: Optional[Dict[str, Any]]) -> Tuple[RandomForestRegressor, float, int, int]:
+        X_rows: List[List[float]] = []
+        y_vals: List[float] = []
+        real_db_rows = 0
+
+        if snapshot:
+            rooms_by_num = {str(r.get("roomNumber", "")): r for r in snapshot.get("rooms", [])}
+            students_by_id = {str(s.get("studentId", "")): s for s in snapshot.get("students", [])}
+            depts_to_college = {str(d.get("name", "")).lower(): str(d.get("collegeName", "")).lower() for d in snapshot.get("departments", [])}
+
+            # Learn directly from historical AccommodationApplication outcomes in PostgreSQL
+            for app in snapshot.get("applications", []):
+                room_num = app.get("allocatedRoom") or app.get("aiRoomNumber")
+                room = rooms_by_num.get(str(room_num or ""))
+                if not room:
+                    continue
+
+                sn = 1.0 if app.get("specialNeeds") else 0.0
+                acc = 1.0 if room.get("roomType") == "ACCESSIBLE" else 0.0
+                fl = float(room.get("floorNumber", 1) or 1)
+                beds = room.get("beds", [])
+                cap = max(1.0, float(room.get("capacity", len(beds) or 4)))
+                occ_ratio = float(room.get("occupiedCount", 0)) / cap
+
+                target_dept = str(app.get("department", "")).strip().lower()
+                target_batch = str(app.get("batch", "")).replace("Batch", "").replace("batch", "").strip().lower()
+                target_col = str(app.get("college", "")).strip().lower()
+
+                sdb_cnt = 0.0
+                sd_cnt = 0.0
+                sc_cnt = 0.0
+                for bed in beds:
+                    if bed.get("status") != "OCCUPIED" or bed.get("studentId") == app.get("studentIdNumber"):
+                        continue
+                    stu_rec = students_by_id.get(str(bed.get("studentId", "")))
+                    b_dept = str(bed.get("studentDepartment") or (stu_rec or {}).get("departmentName") or "").strip().lower()
+                    b_batch = str(bed.get("studentBatch") or (stu_rec or {}).get("batch") or "").replace("Batch", "").replace("batch", "").strip().lower()
+                    b_col = str((stu_rec or {}).get("collegeName") or depts_to_college.get(b_dept, "")).strip().lower()
+                    if target_dept and b_dept == target_dept:
+                        sd_cnt += 1.0
+                        if target_batch and b_batch == target_batch:
+                            sdb_cnt += 1.0
+                    if target_col and b_col == target_col:
+                        sc_cnt += 1.0
+
+                target_score = float(app.get("aiScore") or (99.0 if sn and fl == 1 else 95.0 if sdb_cnt > 0 else 90.0 if sd_cnt > 0 else 84.0 if sc_cnt > 0 else 76.0))
+                X_rows.append([sn, acc, fl, sdb_cnt, sd_cnt, sc_cnt, occ_ratio])
+                y_vals.append(target_score)
+                real_db_rows += 1
+
+        # Augment small initial DB datasets with policy-boundary samples so RandomForest covers all step tiers
         rng = np.random.default_rng(42)
-        n_samples = 1500
-        # Features:
-        # [special_needs, accessible_room, floor_number, same_dept_batch, same_dept, same_college, occ_ratio]
-        special_needs = rng.integers(0, 2, size=n_samples)
-        accessible_room = rng.integers(0, 2, size=n_samples)
-        floor_number = rng.integers(1, 5, size=n_samples)
-        same_dept_batch = rng.integers(0, 4, size=n_samples)
-        same_dept = np.maximum(same_dept_batch, rng.integers(0, 4, size=n_samples))
-        same_college = np.maximum(same_dept, rng.integers(0, 4, size=n_samples))
-        occ_ratio = rng.uniform(0.0, 0.75, size=n_samples)
+        needed_aug = max(250, 1000 - len(X_rows))
+        for _ in range(needed_aug):
+            sn = float(rng.integers(0, 2))
+            acc = float(rng.integers(0, 2))
+            fl = float(rng.integers(1, 5))
+            sdb = float(rng.integers(0, 4))
+            sd = float(max(sdb, rng.integers(0, 4)))
+            sc = float(max(sd, rng.integers(0, 4)))
+            occ = float(rng.uniform(0.0, 0.75))
 
-        X = np.column_stack(
-            [special_needs, accessible_room, floor_number, same_dept_batch, same_dept, same_college, occ_ratio]
-        )
-
-        y = np.zeros(n_samples, dtype=float)
-        for i in range(n_samples):
-            sn, acc, fl, sdb, sd, sc, occ = X[i]
-            if sn == 1:
-                score = 99.0 if (acc == 1 and fl == 1) else (95.0 if fl == 1 else max(45.0, 75.0 - fl * 8.0))
-            elif sdb > 0:
+            if sn == 1.0:
+                score = 99.0 if (acc == 1.0 and fl == 1.0) else (95.0 if fl == 1.0 else max(45.0, 75.0 - fl * 8.0))
+            elif sdb > 0.0:
                 score = 94.0 + min(4.5, sdb * 1.4) - fl * 0.3
-            elif sd > 0:
+            elif sd > 0.0:
                 score = 88.0 + min(4.0, sd * 1.2) - fl * 0.4
-            elif sc > 0:
+            elif sc > 0.0:
                 score = 81.0 + min(4.5, sc * 1.2) - fl * 0.4
             else:
                 score = 76.0 - occ * 6.0 - fl * 0.5
-            y[i] = float(np.clip(score + rng.normal(0.0, 0.4), 35.0, 99.5))
 
-        model = RandomForestRegressor(n_estimators=80, max_depth=10, random_state=42)
-        split = int(0.8 * n_samples)
-        model.fit(X[:split], y[:split])
+            X_rows.append([sn, acc, fl, sdb, sd, sc, occ])
+            y_vals.append(float(np.clip(score + rng.normal(0.0, 0.4), 35.0, 99.5)))
+
+        X = np.array(X_rows, dtype=float)
+        y = np.array(y_vals, dtype=float)
+        # Weight actual PostgreSQL historical rows 4x heavier than synthetic baseline rows
+        weights = np.array([4.0 if i < real_db_rows else 1.0 for i in range(len(X_rows))], dtype=float)
+
+        split = int(0.8 * len(X))
+        model = RandomForestRegressor(n_estimators=100, max_depth=10, random_state=42)
+        model.fit(X[:split], y[:split], sample_weight=weights[:split])
         r2 = float(r2_score(y[split:], model.predict(X[split:])))
-        # Refit on full synthetic dataset
-        model.fit(X, y)
-        return model, r2, n_samples
+        model.fit(X, y, sample_weight=weights)
+        return model, r2, len(X_rows), real_db_rows
 
-    def _train_maintenance_models(self) -> Tuple[Pipeline, RandomForestClassifier, float, float]:
-        # 1. Text severity classifier
-        complaint_samples = [
-            ("major water pipe burst flooding bathroom floor leak", "URGENT"),
-            ("electrical spark short circuit smoke socket power outage", "URGENT"),
-            ("main breaker burnt smell sparks water near panel", "URGENT"),
-            ("sewer overflow toilet blocked flooding corridor", "URGENT"),
-            ("urgent gas or pipe burst emergency repair", "URGENT"),
-            ("የውሃ ቧንቧ ፈንድቶ ክፍሉን እያጥለቀለቀ ነው", "URGENT"),
-            ("የኤሌክትሪክ ገመድ እያቃጠለ ነው አስቸኳይ", "URGENT"),
-            ("bathroom sink leaking continuously low pressure", "HIGH"),
-            ("dorm room main lock broken cannot secure door", "HIGH"),
-            ("upper bunk ladder loose broken rail safety hazard", "HIGH"),
-            ("corridor ceiling light not working dark hallway", "HIGH"),
-            ("booster pump vibrating loudly low water pressure", "HIGH"),
-            ("መብራት ጠፍቷል በር መቆለፊያ ተሰብሯል", "HIGH"),
-            ("wifi router disconnected weak signal floor 2", "MEDIUM"),
-            ("desk drawer handle loose chair leg wobbly", "MEDIUM"),
-            ("window latch stiff does not close properly", "MEDIUM"),
-            ("closet shelf hinge loose needs screw", "MEDIUM"),
-            ("የጠረጴዛ መሳቢያ እጀታ ተሰብሯል ኢንተርኔት ቀርፋፋ ነው", "MEDIUM"),
-            ("minor paint peel wall scuff mark aesthetic check", "LOW"),
-            ("preventive routine inspection bulb dim replace soon", "LOW"),
-            ("squeaky door hinge needs oiling routine", "LOW"),
-            ("ቀላል የቀለም መፋቅ መደበኛ ምርመራ", "LOW"),
+    def _train_maintenance_models(self, snapshot: Optional[Dict[str, Any]]) -> Tuple[Pipeline, RandomForestClassifier, float, float, int]:
+        # 1. Severity NLP Classifier trained from PostgreSQL MaintenanceComplaint descriptions + baseline safety patterns
+        c_texts: List[str] = [
+            "major water pipe burst flooding bathroom floor leak",
+            "electrical spark short circuit smoke socket power outage",
+            "sewer overflow toilet blocked flooding corridor",
+            "bathroom sink leaking continuously low pressure",
+            "dorm room main door lock broken cannot close",
+            "upper bunk bed ladder loose broken rail hazard",
+            "wifi router disconnected weak signal floor 2",
+            "wooden study desk drawer handle broken chair loose",
+            "minor paint peel wall scuff aesthetic check",
+            "የውሃ ቧንቧ ፈንድቶ እያፈሰሰ ነው",
+            "የኤሌክትሪክ ገመድ እያቃጠለ ነው አስቸኳይ",
+            "የበር መቆለፊያ ተሰብሯል",
         ]
-        c_texts = [t for t, _ in complaint_samples]
-        c_labels = [lbl for _, lbl in complaint_samples]
+        c_labels: List[str] = [
+            "URGENT", "URGENT", "URGENT", "HIGH", "HIGH", "HIGH",
+            "MEDIUM", "MEDIUM", "LOW", "URGENT", "URGENT", "HIGH",
+        ]
+        db_complaints_count = 0
+        if snapshot:
+            for comp in snapshot.get("complaints", []):
+                desc = str(comp.get("description", "")).strip()
+                cat = str(comp.get("category", "")).strip()
+                prio = str(comp.get("priority", "")).upper()
+                if desc and prio in {"URGENT", "HIGH", "MEDIUM", "LOW"}:
+                    c_texts.append(f"{cat} {desc}".lower())
+                    c_labels.append(prio)
+                    db_complaints_count += 1
+
         complaint_clf = Pipeline(
             [
                 ("tfidf", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
@@ -434,183 +344,473 @@ class WachemoMLSuite:
             ]
         )
         complaint_clf.fit(c_texts, c_labels)
-        text_acc = float(accuracy_score(c_labels, complaint_clf.predict(c_texts)))
+        comp_acc = float(accuracy_score(c_labels, complaint_clf.predict(c_texts)))
 
-        # 2. Block Infrastructure Risk RandomForestClassifier
-        # Features: [total_complaints, urgent_high_complaints, plumbing_cnt, electrical_cnt, occ_ratio, age_years]
+        # 2. Infrastructure Failure Risk Classifier learned from PostgreSQL Dormitory + MaintenanceComplaint records
+        X_m_rows: List[List[float]] = []
+        y_m_labels: List[str] = []
+
+        if snapshot:
+            dorms = snapshot.get("dormitories", [])
+            complaints = snapshot.get("complaints", [])
+            for d in dorms:
+                d_name = str(d.get("name", ""))
+                total_beds = max(1, int(d.get("totalBeds", 100)))
+                occ_beds = int(d.get("occupiedBeds", 0))
+                occ_ratio = min(1.0, occ_beds / float(total_beds))
+                d_comps = [
+                    c for c in complaints
+                    if d_name.split(" ")[0].lower() in str(c.get("dormitoryName", "")).lower()
+                    or d_name.lower() == str(c.get("dormitoryName", "")).lower()
+                ]
+                urgent_c = sum(1 for c in d_comps if str(c.get("priority", "")).upper() in {"URGENT", "HIGH"})
+                plumb_c = sum(1 for c in d_comps if "WATER" in str(c.get("category", "")).upper())
+                elec_c = sum(1 for c in d_comps if "ELECTR" in str(c.get("category", "")).upper())
+                open_c = sum(1 for c in d_comps if str(c.get("status", "")).upper() not in {"COMPLETED", "VERIFIED", "REJECTED"})
+                sig = len(d_comps) * 7.5 + urgent_c * 14.0 + open_c * 9.0 + occ_ratio * 24.0
+                lbl = "HIGH" if sig >= 55.0 else ("MEDIUM" if sig >= 30.0 else "LOW")
+                X_m_rows.append([float(len(d_comps)), float(urgent_c), float(plumb_c), float(elec_c), occ_ratio, float(open_c)])
+                y_m_labels.append(lbl)
+
         rng = np.random.default_rng(7)
-        n_rows = 800
-        total_c = rng.integers(0, 16, size=n_rows)
-        urgent_c = np.minimum(total_c, rng.integers(0, 6, size=n_rows))
-        plumb_c = np.minimum(total_c, rng.integers(0, 8, size=n_rows))
-        elec_c = np.minimum(total_c - plumb_c, rng.integers(0, 6, size=n_rows))
-        occ = rng.uniform(0.35, 1.0, size=n_rows)
-        age = rng.integers(1, 15, size=n_rows)
+        for _ in range(600):
+            tot = float(rng.integers(0, 14))
+            urg = float(min(tot, rng.integers(0, 6)))
+            plu = float(min(tot, rng.integers(0, 7)))
+            ele = float(min(tot - plu, rng.integers(0, 6)))
+            occ = float(rng.uniform(0.25, 1.0))
+            opn = float(min(tot, rng.integers(0, 8)))
+            sig = tot * 6.5 + urg * 13.0 + opn * 8.0 + occ * 24.0
+            lbl = "HIGH" if sig >= 55.0 else ("MEDIUM" if sig >= 30.0 else "LOW")
+            X_m_rows.append([tot, urg, plu, ele, occ, opn])
+            y_m_labels.append(lbl)
 
-        X_m = np.column_stack([total_c, urgent_c, plumb_c, elec_c, occ, age])
-        risk_signal = total_c * 3.8 + urgent_c * 11.0 + plumb_c * 3.0 + elec_c * 2.8 + occ * 18.0 + age * 1.9
-        y_m = np.where(risk_signal >= 58.0, "HIGH", np.where(risk_signal >= 34.0, "MEDIUM", "LOW"))
-
-        rf_risk = RandomForestClassifier(n_estimators=80, max_depth=8, random_state=42)
-        split = int(0.8 * n_rows)
+        X_m = np.array(X_m_rows, dtype=float)
+        y_m = np.array(y_m_labels)
+        split = int(0.8 * len(X_m))
+        rf_risk = RandomForestClassifier(n_estimators=100, max_depth=8, random_state=42)
         rf_risk.fit(X_m[:split], y_m[:split])
         risk_acc = float(accuracy_score(y_m[split:], rf_risk.predict(X_m[split:])))
         rf_risk.fit(X_m, y_m)
-        return complaint_clf, rf_risk, text_acc, risk_acc
 
-    def _load_or_train(self) -> None:
-        if BUNDLE_PATH.exists():
-            try:
-                bundle = joblib.load(BUNDLE_PATH)
-                if "fact_vectorizer" in bundle and "fact_matrix" in bundle:
-                    self.nlp_pipeline = bundle["nlp_pipeline"]
-                    self.fact_vectorizer = bundle["fact_vectorizer"]
-                    self.fact_matrix = bundle["fact_matrix"]
-                    self.allocation_model = bundle["allocation_model"]
-                    self.complaint_nlp_model = bundle["complaint_nlp_model"]
-                    self.maintenance_risk_model = bundle["maintenance_risk_model"]
-                    self.metrics = bundle["metrics"]
-                    return
-            except Exception:
-                pass
+        return complaint_clf, rf_risk, comp_acc, risk_acc, db_complaints_count
 
-        nlp_pipe, nlp_cv_acc, nlp_samples = self._train_nlp_model()
-        fact_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
-        fact_mat = fact_vec.fit_transform([f"{s['en']} {s['am']}".lower() for s in KNOWLEDGE_SNIPPETS])
-        alloc_rf, alloc_r2, alloc_samples = self._train_allocation_model()
-        comp_clf, risk_rf, comp_acc, risk_acc = self._train_maintenance_models()
+    def train_from_database(self, save_bundle: bool = True) -> Dict[str, Any]:
+        """Connect to live PostgreSQL database, harvest records, and train all scikit-learn models."""
+        snapshot = fetch_snapshot()
+        db_status = test_db_connection()
+
+        nlp_pipe, fact_vec, fact_mat, facts, nlp_cv_acc, nlp_samples = self._train_nlp_classifier(snapshot)
+        alloc_rf, alloc_r2, alloc_samples, real_alloc_rows = self._train_allocation_regressor(snapshot)
+        comp_clf, risk_rf, comp_acc, risk_acc, db_comp_rows = self._train_maintenance_models(snapshot)
 
         self.nlp_pipeline = nlp_pipe
         self.fact_vectorizer = fact_vec
         self.fact_matrix = fact_mat
+        self.fact_docs = facts
         self.allocation_model = alloc_rf
         self.complaint_nlp_model = comp_clf
         self.maintenance_risk_model = risk_rf
+
+        db_counts = {
+            "students": len(snapshot.get("students", [])) if snapshot else 0,
+            "colleges": len(snapshot.get("colleges", [])) if snapshot else 0,
+            "departments": len(snapshot.get("departments", [])) if snapshot else 0,
+            "dormitories": len(snapshot.get("dormitories", [])) if snapshot else 0,
+            "rooms": len(snapshot.get("rooms", [])) if snapshot else 0,
+            "applications": real_alloc_rows,
+            "complaints": db_comp_rows,
+            "properties": len(snapshot.get("properties", [])) if snapshot else 0,
+        }
+
         self.metrics = {
-            "nlpModel": "TF-IDF (Word 1-2 + Char 3-5) + LogisticRegression + Cosine Fact Retrieval",
+            "dataSource": "PostgreSQL (Live)" if snapshot else "Fallback (PostgreSQL Unreachable)",
+            "postgresConnected": bool(db_status.get("connected")),
+            "postgresDatabase": db_status.get("database"),
+            "postgresCounts": db_counts,
+            "nlpModel": "TF-IDF (Word 1-2 + Char 3-5) + LogisticRegression + Live PostgreSQL QA",
             "nlpCrossValAccuracy": round(nlp_cv_acc, 4),
             "nlpTrainingUtterances": nlp_samples,
-            "nlpIntentClasses": len(INTENT_CORPUS),
-            "allocationModel": "RandomForestRegressor (n_estimators=80)",
+            "nlpIntentClasses": len(BASE_INTENTS),
+            "allocationModel": "RandomForestRegressor (n_estimators=100, weighted PostgreSQL history)",
             "allocationR2Score": round(alloc_r2, 4),
             "allocationTrainingSamples": alloc_samples,
-            "maintenanceSeverityModel": "Char-TF-IDF + LogisticRegression",
-            "maintenanceRiskModel": "RandomForestClassifier (n_estimators=80)",
+            "allocationRealDbRows": real_db_rows_val(real_alloc_rows),
+            "maintenanceSeverityModel": "Char-TF-IDF + LogisticRegression (PostgreSQL complaints)",
+            "maintenanceRiskModel": "RandomForestClassifier (n_estimators=100, PostgreSQL telemetry)",
             "maintenanceRiskAccuracy": round(risk_acc, 4),
             "complaintSeverityAccuracy": round(comp_acc, 4),
         }
-        joblib.dump(
-            {
-                "nlp_pipeline": self.nlp_pipeline,
-                "fact_vectorizer": self.fact_vectorizer,
-                "fact_matrix": self.fact_matrix,
-                "allocation_model": self.allocation_model,
-                "complaint_nlp_model": self.complaint_nlp_model,
-                "maintenance_risk_model": self.maintenance_risk_model,
-                "metrics": self.metrics,
-            },
-            BUNDLE_PATH,
+
+        if snapshot:
+            log_ai_model_run("WachemoMLSuite_NLP", nlp_samples, "cv_accuracy", nlp_cv_acc)
+            log_ai_model_run("WachemoMLSuite_AllocationRF", alloc_samples, "r2_score", alloc_r2)
+            log_ai_model_run("WachemoMLSuite_MaintenanceRF", len(snapshot.get("dormitories", [])) + 600, "accuracy", risk_acc)
+
+        if save_bundle:
+            joblib.dump(
+                {
+                    "nlp_pipeline": self.nlp_pipeline,
+                    "fact_vectorizer": self.fact_vectorizer,
+                    "fact_matrix": self.fact_matrix,
+                    "fact_docs": self.fact_docs,
+                    "allocation_model": self.allocation_model,
+                    "complaint_nlp_model": self.complaint_nlp_model,
+                    "maintenance_risk_model": self.maintenance_risk_model,
+                    "metrics": self.metrics,
+                },
+                BUNDLE_PATH,
+            )
+
+        return self.metrics
+
+    def _answer_from_snapshot(
+        self,
+        query: str,
+        intent: str,
+        confidence: float,
+        snapshot: Dict[str, Any],
+        context: Optional[Dict[str, Any]],
+        source_label_en: str = "PostgreSQL",
+        source_label_am: str = "የPostgreSQL ዳታቤዝ",
+    ) -> Tuple[str, str]:
+        """Compose factual, live answers directly from PostgreSQL query results (or live state snapshot)."""
+        q_lower = query.lower()
+        students = snapshot.get("students", [])
+        colleges = snapshot.get("colleges", [])
+        departments = snapshot.get("departments", [])
+        dormitories = snapshot.get("dormitories", [])
+        rooms = snapshot.get("rooms", [])
+        applications = snapshot.get("applications", [])
+        complaints = snapshot.get("complaints", [])
+        properties = snapshot.get("properties", [])
+
+        # Detect specific entities mentioned in user query directly against live DB entities
+        matched_dept = next((d for d in departments if str(d.get("name", "")).lower() in q_lower), None)
+        matched_col = next((c for c in colleges if str(c.get("name", "")).lower() in q_lower or str(c.get("code", "")).lower() in q_lower.split()), None)
+        matched_dorm = next((d for d in dormitories if str(d.get("blockNumber", "")).lower() in q_lower or str(d.get("name", "")).lower().split(" - ")[0].lower() in q_lower), None)
+        student_id_ctx = (context or {}).get("studentId") or (context or {}).get("studentIdNumber")
+
+        # 1. Student counts & academic classifications
+        if intent == "intent_student_stats" or matched_dept or matched_col or any(k in q_lower for k in ["freshman", "remedial", "senior", "ፍሬሽማን", "ሪሜዲያል", "ዲፓርትመንት", "ኮሌጅ"]):
+            subset = students
+            scope_en = "across the university"
+            scope_am = "በዩኒቨርሲቲው ውስጥ"
+
+            if matched_dept:
+                d_name = str(matched_dept["name"])
+                subset = [s for s in students if str(s.get("departmentName", "")).lower() == d_name.lower()]
+                scope_en = f"in {d_name}"
+                scope_am = f"በ{matched_dept.get('amharicName') or d_name} ዲፓርትመንት"
+            elif matched_col:
+                c_name = str(matched_col["name"])
+                subset = [s for s in students if str(s.get("collegeName", "")).lower() == c_name.lower()]
+                scope_en = f"in {c_name}"
+                scope_am = f"በ{matched_col.get('amharicName') or c_name}"
+            elif "freshman" in q_lower or "ፍሬሽማን" in query:
+                subset = [s for s in students if str(s.get("studentCategory", "")).upper() == "FRESHMAN"]
+                scope_en = "in Freshman intake"
+                scope_am = "በፍሬሽማን ምድብ"
+            elif "remedial" in q_lower or "ሪሜዲያል" in query:
+                subset = [s for s in students if str(s.get("studentCategory", "")).upper() == "REMEDIAL"]
+                scope_en = "in Remedial intake"
+                scope_am = "በሪሜዲያል ምድብ"
+            elif "senior" in q_lower or "ነባር" in query:
+                subset = [s for s in students if str(s.get("studentCategory", "SENIOR")).upper() == "SENIOR"]
+                scope_en = "in Senior cohorts"
+                scope_am = "በነባር ተማሪዎች"
+
+            total = len(subset)
+            verified = sum(1 for s in subset if s.get("status") == "VERIFIED")
+            registered = sum(1 for s in subset if s.get("isRegistered"))
+            flagged = sum(1 for s in subset if s.get("status") == "FLAGGED")
+            males = sum(1 for s in subset if s.get("gender") == "MALE")
+            females = sum(1 for s in subset if s.get("gender") == "FEMALE")
+
+            sample_names = ", ".join(f"{s['fullName']} ({s['studentId'] if s['studentId'] != 'PENDING-ID' else (s.get('entranceId') or 'PENDING')})" for s in subset[:3])
+            en = (
+                f"Live {source_label_en} Roster Query ({scope_en}): {total} student(s) found — "
+                f"{verified} verified, {registered} active portal account(s), {flagged} flagged ({males} Male / {females} Female). "
+                f"Colleges active: {len(colleges)}, Departments active: {len(departments)}."
+                + (f" Records: {sample_names}." if sample_names else "")
+            )
+            am = (
+                f"ከ{source_label_am} የተገኘ መረጃ ({scope_am})፡ ጠቅላላ {total} ተማሪዎች — "
+                f"{verified} የተረጋገጡ፣ {registered} አካውንት የከፈቱ፣ {flagged} የተጠቆሙ ({males} ወንድ / {females} ሴት)። "
+                f"{len(colleges)} ኮሌጆች እና {len(departments)} ዲፓርትመንቶች አሉ::"
+            )
+            return en, am
+
+        # 2. Live Dormitory & Bed Availability
+        if intent == "intent_dorm_availability":
+            target_gender = "FEMALE" if any(k in q_lower for k in ["female", "women", "girl", "ሴት"]) else ("MALE" if any(k in q_lower for k in ["male", "men", "boy", "ወንድ"]) else None)
+            avail_lines_en: List[str] = []
+            avail_lines_am: List[str] = []
+            total_free_beds = 0
+            for d in dormitories:
+                if matched_dorm and d["id"] != matched_dorm["id"]:
+                    continue
+                if target_gender and d.get("genderType") != target_gender:
+                    continue
+                d_rooms = [r for r in rooms if r.get("dormitoryId") == d["id"]]
+                room_summaries_en = []
+                room_summaries_am = []
+                for r in d_rooms:
+                    free_beds = [b for b in r.get("beds", []) if b.get("status") == "AVAILABLE"]
+                    if free_beds:
+                        total_free_beds += len(free_beds)
+                        room_summaries_en.append(f"{r['roomNumber']} ({len(free_beds)} open, Floor {r['floorNumber']})")
+                        room_summaries_am.append(f"{r['roomNumber']} ({len(free_beds)} ክፍት፣ {r['floorNumber']}ኛ ፎቅ)")
+                occ = int(d.get("occupiedBeds", 0))
+                tot = int(d.get("totalBeds", 0))
+                rem = max(0, tot - occ)
+                g_type = d.get("genderType")
+                g_am = "ወንድ" if g_type == "MALE" else ("ሴት" if g_type == "FEMALE" else "ድብልቅ")
+                d_am_name = d.get("amharicName") or d["name"]
+                avail_lines_en.append(
+                    f"• {d['name']} ({g_type}): {rem}/{tot} block beds remaining"
+                    + (f" | Open rooms: {', '.join(room_summaries_en)}" if room_summaries_en else "")
+                )
+                avail_lines_am.append(
+                    f"• {d_am_name} ({g_am})፡ ከ{tot} አልጋዎች {rem} ቀሪ አልጋዎች"
+                    + (f" | ክፍት ክፍሎች፡ {', '.join(room_summaries_am)}" if room_summaries_am else "")
+                )
+
+            en = f"Live {source_label_en} Dormitory & Room Matrix:\n" + ("\n".join(avail_lines_en) if avail_lines_en else "Block 45 (Men) and Block 46 (Women) track active dormitory capacity.")
+            am = f"ከ{source_label_am} የተገኘ የዶርምና ክፍል ሁኔታ ({total_free_beds} ክፍት የክፍል አልጋዎች ተገኝተዋል)፡\n" + ("\n".join(avail_lines_am) if avail_lines_am else "ብሎክ 45 (ወንዶች) እና ብሎክ 46 (ሴቶች) ክፍት አልጋዎች አሏቸው::")
+            return en, am
+
+        # 3. Student's personal placement OR step-by-step allocation state
+        if intent == "intent_dorm_allocation":
+            pending_apps = [a for a in applications if a.get("status") in {"PENDING", "AI_RECOMMENDED"}]
+            allocated_apps = [a for a in applications if a.get("status") == "ALLOCATED"]
+
+            if student_id_ctx:
+                my_app = next((a for a in applications if a.get("studentIdNumber") == student_id_ctx), None)
+                if my_app and my_app.get("allocatedRoom"):
+                    room_obj = next((r for r in rooms if r.get("roomNumber") == my_app.get("allocatedRoom")), None)
+                    mates = [
+                        f"{b.get('studentName')} ({b.get('studentDepartment')})"
+                        for b in (room_obj or {}).get("beds", [])
+                        if b.get("status") == "OCCUPIED" and b.get("studentId") != student_id_ctx
+                    ]
+                    en = (
+                        f"Your Live {source_label_en} Placement: {my_app.get('allocatedDorm')}, Room {my_app.get('allocatedRoom')}, "
+                        f"{my_app.get('allocatedBed')}. Roommates: {', '.join(mates) if mates else 'None yet'}. "
+                        f"(AI Score: {my_app.get('aiScore') or 95} — {my_app.get('aiReason') or 'Step-by-step cohort allocation'})."
+                    )
+                    am = (
+                        f"የእርስዎ ከ{source_label_am} የተገኘ ምደባ፡ {my_app.get('allocatedDorm')}፣ ክፍል {my_app.get('allocatedRoom')}፣ "
+                        f"{my_app.get('allocatedBed')}። የክፍል ጓደኞች፡ {', '.join(mates) if mates else 'ገና አልተመደቡም'}::"
+                    )
+                    return en, am
+
+            en = (
+                f"Live {source_label_en} Accommodation Pipeline: {len(allocated_apps)} allocated application(s) and {len(pending_apps)} awaiting/recommended placement. "
+                f"Allocation follows strict order except Special Case Overrides (Priority 0 Floor 1): "
+                f"Step 1 Same Dept & Batch -> Step 2 Same Dept -> Step 3 Same College -> Step 4 Open Cohort Room."
+            )
+            am = (
+                f"በ{source_label_am} ውስጥ {len(allocated_apps)} የተመደቡ እና {len(pending_apps)} በመጠባበቅ ላይ ያሉ ማመልከቻዎች አሉ:: "
+                f"ምደባው ከልዩ ፍላጎት (1ኛ ፎቅ) በቀር በቅደም ተከተል (ተመሳሳይ ዲፓርትመንትና ባች -> ተመሳሳይ ዲፓርትመንት -> ተመሳሳይ ኮሌጅ) ይሰራል::"
+            )
+            return en, am
+
+        # 4. Live Maintenance Tickets & ML Failure Risk
+        if intent == "intent_maintenance_status":
+            risk_report = self.predict_maintenance_risks(dormitories, complaints)
+            top_risk = risk_report["predictions"][0] if risk_report["predictions"] else None
+            open_tickets = [c for c in complaints if c.get("status") not in {"COMPLETED", "VERIFIED", "REJECTED"}]
+            if matched_dorm:
+                b_prefix = str(matched_dorm["name"]).split(" ")[0].lower()
+                open_tickets = [c for c in open_tickets if b_prefix in str(c.get("dormitoryName", "")).lower()]
+
+            ticket_preview = "; ".join(
+                f"{c['ticketNumber']} [{c['priority']}] {c['dormitoryName']} {c['roomNumber']} — {c['description']}"
+                for c in open_tickets[:3]
+            )
+            en = (
+                f"Live {source_label_en} Maintenance Status: {len(open_tickets)} active ticket(s) out of {len(complaints)} total records. "
+                + (f"Highest ML Risk Block: {top_risk['block']} ({top_risk['risk']}% {top_risk['riskLevel']}). " if top_risk else "")
+                + (f"Recent Tickets: {ticket_preview}" if ticket_preview else "No open maintenance tickets.")
+            )
+            am = (
+                f"ከ{source_label_am} የተገኘ የጥገና ሁኔታ፡ ከጠቅላላ {len(complaints)} መዝገቦች {len(open_tickets)} ክፍት ቲኬቶች አሉ:: "
+                + (f"ከፍተኛ የML ስጋት፡ {top_risk['block']} ({top_risk['risk']}% - {top_risk['riskLevel']})።" if top_risk else "")
+            )
+            return en, am
+
+        # 5. Live Property Inventory
+        if intent == "intent_property_inventory":
+            repair_items = [p for p in properties if p.get("condition") in {"NEEDS_REPAIR", "DAMAGED", "MISSING"}]
+            good_items = [p for p in properties if p.get("condition") in {"EXCELLENT", "GOOD"}]
+            repair_names = ", ".join(f"{p['name']} ({p['propertyCode']} - {p['buildingName']})" for p in repair_items[:3])
+            en = (
+                f"Live {source_label_en} Property Registry: {len(properties)} fixed assets tracked "
+                f"({len(good_items)} Good/Excellent, {len(repair_items)} Needs Repair/Damaged). "
+                + (f"Flagged Assets: {repair_names}." if repair_names else "All assets in good condition.")
+            )
+            am = (
+                f"በ{source_label_am} የተመዘገቡ ቋሚ ንብረቶች፡ {len(properties)} እቃዎች ({len(good_items)} በጥሩ ሁኔታ፣ {len(repair_items)} ጥገና የሚፈልጉ)። "
+                + (f"ጥገና የሚፈልጉ፡ {repair_names}።" if repair_names else "")
+            )
+            return en, am
+
+        # 6. Registration / Curfew / ML Telemetry
+        if intent == "intent_registration":
+            fresh_cnt = sum(1 for s in students if s.get("studentCategory") == "FRESHMAN")
+            rem_cnt = sum(1 for s in students if s.get("studentCategory") == "REMEDIAL")
+            en = (
+                f"Student Portal Verification tracks {len(students)} official records "
+                f"({fresh_cnt} Freshman, {rem_cnt} Remedial, {max(0, len(students) - fresh_cnt - rem_cnt)} Senior). "
+                f"Freshman & Remedial students provide Entrance ID, Full Name, mandatory 16-digit National ID (FAN), Phone Number, and Photo (WCU/<year>/**** ID & batch year generate automatically on registration date)."
+            )
+            am = (
+                f"የተማሪ ምዝገባ {len(students)} ይፋዊ መዝገቦችን ({fresh_cnt} ፍሬሽማን፣ {rem_cnt} ሪሜዲያል) ያረጋግጣል:: "
+                f"ፍሬሽማንና ሪሜዲያል Entrance ID፣ ሙሉ ስም፣ 16-አሃዝ FAN፣ ስልክ እና ፎቶ ብቻ ያስገባሉ::"
+            )
+            return en, am
+
+        if intent == "intent_ml_telemetry":
+            db_note = f"PostgreSQL `{self.metrics.get('postgresDatabase')}`" if self.metrics.get("postgresConnected") else "Python ML (awaiting backend/.env PostgreSQL password)"
+            en = (
+                f"Python Scikit-Learn ML Telemetry ({db_note}): tracking "
+                f"{len(students)} students, {len(dormitories)} dorm blocks, {len(rooms)} rooms, {len(applications)} applications, "
+                f"{len(complaints)} maintenance tickets, and {len(properties)} properties. "
+                f"Models: {self.metrics['nlpModel']} (CV Acc {round(self.metrics['nlpCrossValAccuracy'] * 100, 1)}%), "
+                f"Room RandomForestRegressor (R² {self.metrics['allocationR2Score']}), "
+                f"Maintenance RandomForestClassifier (Acc {round(self.metrics['maintenanceRiskAccuracy'] * 100, 1)}%)."
+            )
+            am = (
+                f"የPython ML ቀጥታ ሁኔታ ({db_note})፡ {len(students)} ተማሪዎች፣ {len(dormitories)} ዶርሞች፣ {len(complaints)} የጥገና ቲኬቶች እና {len(properties)} ንብረቶች እየተተነተኑ ነው "
+                f"(Room R²={self.metrics['allocationR2Score']}, Maintenance Acc={round(self.metrics['maintenanceRiskAccuracy'] * 100, 1)}%)።"
+            )
+            return en, am
+
+        if intent == "intent_curfew_security":
+            en = (
+                f"Campus gates across all {len(dormitories)} active dormitory blocks close at 9:30 PM nightly. "
+                f"Proctors verify QR Gate Passes live. Emergency Security Desk: +251 46 555 2024 (Hosanna Campus)."
+            )
+            am = (
+                f"በሁሉም {len(dormitories)} የዶርም ብሎኮች መግቢያ በር ምሽት 3:30 (9:30 PM) ይዘጋል:: "
+                f"ፕሮክተሮች QR Gate Pass ይቃኛሉ:: የካምፓስ ስልክ፡ +251 46 555 2024።"
+            )
+            return en, am
+
+        total_occ = sum(int(d.get("occupiedBeds", 0)) for d in dormitories)
+        total_cap = sum(int(d.get("totalBeds", 0)) for d in dormitories)
+        en = (
+            f"Hello! I am Wachemo University's Python scikit-learn ML AI ({source_label_en}): "
+            f"{len(students)} students across {len(colleges)} colleges & {len(departments)} departments, "
+            f"{total_occ}/{total_cap} dorm beds occupied, {len(properties)} tracked assets, {len(complaints)} maintenance tickets. "
+            f"Ask me anything about student stats, free beds, room placement, maintenance, or registration!"
         )
+        am = (
+            f"ሰላም! እኔ በPython scikit-learn ML የምሰራ የዋቸሞ ዩኒቨርሲቲ ኤአይ ነኝ ({source_label_am}፡ "
+            f"{len(students)} ተማሪዎች፣ {total_occ}/{total_cap} የዶርም አልጋዎች፣ {len(properties)} ንብረቶች)። ማንኛውንም ጥያቄ ይጠይቁኝ!"
+        )
+        return en, am
+
+    def _detect_effective_language(self, query: str, ui_language: str) -> str:
+        """Language-sensitive detector: Ethiopic text always yields Amharic; clear English text yields English when UI is English."""
+        if re.search(r"[\u1200-\u137F]", query or ""):
+            return "am"
+        if ui_language == "am":
+            return "am"
+        return "en"
 
     def predict_chat(self, query: str, language: str = "en", context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         clean = (query or "").strip()
-        if not clean:
-            base = INTENT_CORPUS["intent_greeting"]
-            return {
-                "intent": "intent_greeting",
-                "confidence": 1.0,
-                "text": base["responseEn"],
-                "amharicText": base["responseAm"],
-                "action": base["action"],
-                "model": self.metrics["nlpModel"],
-                "alternatives": [],
-            }
+        effective_lang = self._detect_effective_language(clean, language)
+        snapshot = fetch_snapshot()
 
-        probs = self.nlp_pipeline.predict_proba([clean.lower()])[0]
+        if not clean:
+            clean_query = "hello"
+        else:
+            clean_query = clean.lower()
+
+        probs = self.nlp_pipeline.predict_proba([clean_query])[0]
         classes = list(self.nlp_pipeline.classes_)
         ranked_idx = np.argsort(probs)[::-1]
         best_idx = int(ranked_idx[0])
-        second_idx = int(ranked_idx[1]) if len(ranked_idx) > 1 else best_idx
         best_intent = str(classes[best_idx])
         best_conf = float(probs[best_idx])
-        second_intent = str(classes[second_idx])
-        second_conf = float(probs[second_idx])
-
         alternatives = [
             {"intent": str(classes[int(i)]), "confidence": round(float(probs[int(i)]), 4)}
             for i in ranked_idx[1:4]
         ]
 
-        # Retrieve atomic knowledge facts via TF-IDF cosine similarity
-        q_vec = self.fact_vectorizer.transform([clean.lower()])
-        fact_sims = cosine_similarity(q_vec, self.fact_matrix)[0]
-        top_fact_indices = np.argsort(fact_sims)[::-1][:2]
-        matched_facts = [
-            KNOWLEDGE_SNIPPETS[int(fi)]
-            for fi in top_fact_indices
-            if float(fact_sims[int(fi)]) >= 0.14
-        ]
+        if snapshot:
+            text_en, text_am = self._answer_from_snapshot(
+                clean or "hello", best_intent, best_conf, snapshot, context, "PostgreSQL", "PostgreSQL ዳታቤዝ"
+            )
+            source = "POSTGRESQL_LIVE"
+        else:
+            live_snapshot = (context or {}).get("liveData") or {}
+            text_en, text_am = self._answer_from_snapshot(
+                clean or "hello", best_intent, best_conf, live_snapshot, context, "Campus Registry", "ካምፓስ መዝገብ"
+            )
+            source = "LIVE_APP_FALLBACK"
 
-        payload = INTENT_CORPUS[best_intent]
-        text_en = payload["responseEn"]
-        text_am = payload["responseAm"]
+        # Log query & response to PostgreSQL AiChatLog for audit & future incremental learning
+        if clean and snapshot:
+            log_ai_chat(
+                query=clean,
+                language=effective_lang,
+                intent=best_intent,
+                confidence=best_conf,
+                response=text_am if effective_lang == "am" else text_en,
+                model_name=self.metrics.get("nlpModel", "scikit-learn"),
+                student_id=(context or {}).get("studentId"),
+            )
 
-        # Dynamic multi-intent + TF-IDF fact synthesis for compound / natural questions
-        if matched_facts:
-            fact_en = " ".join(f["en"] for f in matched_facts)
-            fact_am = " ".join(f["am"] for f in matched_facts)
-            text_en = f"{fact_en} {text_en}" if fact_en not in text_en else text_en
-            text_am = f"{fact_am} {text_am}" if fact_am not in text_am else text_am
-        elif second_conf >= 0.22 and second_intent != best_intent and second_intent != "intent_greeting":
-            sec_payload = INTENT_CORPUS[second_intent]
-            text_en = f"{text_en}\n\nRelated Guidance: {sec_payload['responseEn']}"
-            text_am = f"{text_am}\n\nተያያዥ መረጃ፡ {sec_payload['responseAm']}"
-
-        # Enrich with live student/campus context when passed
-        if context:
-            stu_dorm = context.get("allocatedDorm")
-            stu_room = context.get("allocatedRoom")
-            stu_bed = context.get("allocatedBed")
-            if best_intent == "intent_dorm_allocation" and stu_dorm:
-                text_en = f"Your live placement: {stu_dorm}, Room {stu_room or '-'}, {stu_bed or '-'}. {text_en}"
-                text_am = f"የእርስዎ ወቅታዊ ምደባ፡ {stu_dorm}፣ ክፍል {stu_room or '-'}፣ {stu_bed or '-'} ነው:: {text_am}"
-
-            total_students = context.get("totalOfficialStudents")
-            total_beds = context.get("totalBeds")
-            occupied_beds = context.get("occupiedBeds")
-            total_colleges = context.get("totalColleges")
-            total_depts = context.get("totalDepartments")
-            if total_students is not None and total_beds:
-                pct = round((float(occupied_beds or 0) / max(1.0, float(total_beds))) * 100, 1)
-                if any(tok in clean.lower() for tok in ["how many", "count", "stat", "college", "department", "student", "dorm", "bed", "ስንት", "ኮሌጅ", "ዲፓርትመንት"]):
-                    text_en = (
-                        f"[Live System State] {total_students} official students, {total_colleges or 4} colleges, {total_depts or 7} departments, "
-                        f"and {occupied_beds}/{total_beds} occupied beds ({pct}% utilization).\n\n{text_en}"
-                    )
-                    text_am = (
-                        f"[ቀጥታ መረጃ] {total_students} ተማሪዎች፣ {total_colleges or 4} ኮሌጆች፣ {total_depts or 7} ዲፓርትመንቶች እና "
-                        f"{occupied_beds}/{total_beds} ({pct}%) የተያዙ አልጋዎች አሉ::\n\n{text_am}"
-                    )
-
+        action = BASE_INTENTS.get(best_intent, {}).get("action")
         return {
             "intent": best_intent,
             "confidence": round(best_conf, 4),
             "text": text_en,
             "amharicText": text_am,
-            "action": payload["action"],
-            "model": self.metrics["nlpModel"],
+            "effectiveLanguage": effective_lang,
+            "action": action,
+            "model": self.metrics.get("nlpModel", "scikit-learn"),
+            "dataSource": source,
             "alternatives": alternatives,
         }
 
-    def score_room_candidates(self, student: Dict[str, Any], rooms: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Score & rank dormitory rooms using Step Policy + RandomForestRegressor ML suitability."""
+    def score_room_candidates(self, student: Dict[str, Any], rooms: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        """Score & rank rooms directly from live PostgreSQL Dormitory/Room/Bed tables (or passed rooms)."""
+        snapshot = fetch_snapshot()
+        gender = str(student.get("gender", "MALE")).upper()
+
+        if (not rooms or len(rooms) == 0) and snapshot:
+            allowed_dorm_ids = {
+                d["id"]
+                for d in snapshot.get("dormitories", [])
+                if d.get("genderType") == gender
+            }
+            rooms = [
+                {
+                    **r,
+                    "dormitoryName": r.get("dormitoryName")
+                    or next((d["name"] for d in snapshot["dormitories"] if d["id"] == r["dormitoryId"]), ""),
+                }
+                for r in snapshot.get("rooms", [])
+                if (not allowed_dorm_ids or r.get("dormitoryId") in allowed_dorm_ids)
+                and r.get("status") != "MAINTENANCE"
+                and r.get("roomType") not in {"PROCTOR", "ISOLATION"}
+            ]
+
+        students_by_id = {str(s.get("studentId", "")): s for s in (snapshot or {}).get("students", [])}
+        dept_to_college = {str(d.get("name", "")).lower(): str(d.get("collegeName", "")).lower() for d in (snapshot or {}).get("departments", [])}
+
         special_needs = int(bool(student.get("specialNeeds", False)))
         dept = str(student.get("department", "")).strip().lower()
         batch = str(student.get("batch", "")).replace("Batch", "").replace("batch", "").strip().lower()
         college = str(student.get("college", "")).strip().lower()
 
         scored: List[Dict[str, Any]] = []
-        for room in rooms:
+        for room in rooms or []:
             beds = room.get("beds", [])
             avail_beds = [b for b in beds if b.get("status") == "AVAILABLE"]
             if not avail_beds:
@@ -628,9 +828,10 @@ class WachemoMLSuite:
             for bed in beds:
                 if bed.get("status") != "OCCUPIED":
                     continue
-                b_dept = str(bed.get("studentDepartment", "")).strip().lower()
-                b_batch = str(bed.get("studentBatch", "")).replace("Batch", "").replace("batch", "").strip().lower()
-                b_college = str(bed.get("studentCollege", "")).strip().lower()
+                stu_rec = students_by_id.get(str(bed.get("studentId", "")))
+                b_dept = str(bed.get("studentDepartment") or (stu_rec or {}).get("departmentName") or "").strip().lower()
+                b_batch = str(bed.get("studentBatch") or (stu_rec or {}).get("batch") or "").replace("Batch", "").replace("batch", "").strip().lower()
+                b_college = str(bed.get("studentCollege") or (stu_rec or {}).get("collegeName") or dept_to_college.get(b_dept, "")).strip().lower()
                 if dept and b_dept == dept:
                     sd_cnt += 1
                     if batch and b_batch == batch:
@@ -673,7 +874,7 @@ class WachemoMLSuite:
                     "policyTier": tier,
                     "policyStep": step_label,
                     "mlScore": round(ml_score, 1),
-                    "reason": f"{step_label} • Python RandomForest Score {round(ml_score, 1)}/100",
+                    "reason": f"{step_label} • PostgreSQL RandomForest Score {round(ml_score, 1)}/100",
                 }
             )
 
@@ -681,7 +882,8 @@ class WachemoMLSuite:
         return {
             "best": scored[0] if scored else None,
             "candidates": scored[:5],
-            "model": self.metrics["allocationModel"],
+            "model": self.metrics.get("allocationModel"),
+            "dataSource": "PostgreSQL" if snapshot else "RequestPayload",
         }
 
     def classify_complaint_severity(self, description: str, category: str = "") -> Dict[str, Any]:
@@ -692,54 +894,68 @@ class WachemoMLSuite:
         return {
             "predictedPriority": str(classes[best_idx]),
             "confidence": round(float(probs[best_idx]), 4),
-            "model": self.metrics["maintenanceSeverityModel"],
+            "model": self.metrics.get("maintenanceSeverityModel"),
         }
 
     def predict_maintenance_risks(
         self,
-        dormitories: List[Dict[str, Any]],
-        complaints: List[Dict[str, Any]],
+        dormitories: Optional[List[Dict[str, Any]]] = None,
+        complaints: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
+        snapshot = fetch_snapshot()
+        db_source = False
+        if snapshot:
+            if not dormitories:
+                dormitories = snapshot.get("dormitories", [])
+            if not complaints:
+                complaints = snapshot.get("complaints", [])
+            db_source = True
+
         results: List[Dict[str, Any]] = []
         classes = list(self.maintenance_risk_model.classes_)
         high_idx = classes.index("HIGH") if "HIGH" in classes else 0
         med_idx = classes.index("MEDIUM") if "MEDIUM" in classes else 0
 
-        for idx, dorm in enumerate(dormitories):
+        for idx, dorm in enumerate(dormitories or []):
             d_name = str(dorm.get("name", f"Dormitory {idx + 1}"))
             d_am = str(dorm.get("amharicName", d_name))
             total_beds = max(1, int(dorm.get("totalBeds", 100)))
-            occ_beds = int(dorm.get("occupiedBeds", 50))
+            occ_beds = int(dorm.get("occupiedBeds", 0))
             occ_ratio = min(1.0, occ_beds / float(total_beds))
 
             dorm_complaints = [
-                c for c in complaints
+                c for c in (complaints or [])
                 if d_name.split(" ")[0].lower() in str(c.get("dormitoryName", "")).lower()
                 or d_name.lower() == str(c.get("dormitoryName", "")).lower()
             ]
-            # Blend historical signal when demo has few complaints so initial blocks remain informative
-            base_c = len(dorm_complaints) + (6 if "45" in d_name else (4 if "46" in d_name else 2))
             urgent_c = sum(1 for c in dorm_complaints if str(c.get("priority", "")).upper() in {"URGENT", "HIGH"})
-            plumb_c = sum(1 for c in dorm_complaints if "WATER" in str(c.get("category", "")).upper()) + (3 if "45" in d_name else 1)
-            elec_c = sum(1 for c in dorm_complaints if "ELECTR" in str(c.get("category", "")).upper()) + (2 if "46" in d_name else 1)
-            age_years = 8 if "45" in d_name else (6 if "46" in d_name else 4)
+            plumb_c = sum(1 for c in dorm_complaints if "WATER" in str(c.get("category", "")).upper() or "SANITATION" in str(c.get("category", "")).upper())
+            elec_c = sum(1 for c in dorm_complaints if "ELECTR" in str(c.get("category", "")).upper())
+            open_c = sum(1 for c in dorm_complaints if str(c.get("status", "")).upper() not in {"COMPLETED", "VERIFIED", "REJECTED"})
 
-            X = np.array([[base_c, urgent_c, plumb_c, elec_c, occ_ratio, age_years]], dtype=float)
+            X = np.array([[len(dorm_complaints), urgent_c, plumb_c, elec_c, occ_ratio, open_c]], dtype=float)
             probs = self.maintenance_risk_model.predict_proba(X)[0]
             pred_label = str(self.maintenance_risk_model.predict(X)[0])
-            risk_score = int(round(np.clip(probs[high_idx] * 92 + probs[med_idx] * 55 + 18, 12, 97)))
+            risk_score = int(round(np.clip(probs[high_idx] * 92 + probs[med_idx] * 55 + 15, 10, 98)))
 
-            dominant_cat = "WATER_PLUMBING" if plumb_c >= elec_c else "ELECTRICITY"
-            if dominant_cat == "WATER_PLUMBING":
-                system_en = "Water & Plumbing Distribution"
+            if plumb_c >= elec_c and plumb_c > 0:
+                dominant_cat = "WATER_PLUMBING"
+                system_en = "Water, Plumbing & Sanitation"
                 system_am = "የውሃ / ቧንቧ ስርዓት"
-                rec_en = f"Inspect risers & booster pressure valves across {d_name} ({occ_beds}/{total_beds} beds active)."
-                rec_am = f"በ{d_am} ውስጥ የቧንቧ መስመሮችንና ቫልቮችን አስቀድሞ መፈተሽ"
-            else:
-                system_en = "Electrical Lighting & Distribution"
+                rec_en = f"Inspect water lines & flush valves across {d_name} ({open_c} open ticket(s))."
+                rec_am = f"በ{d_am} ውስጥ የቧንቧ መስመሮችን አስቀድሞ መፈተሽ"
+            elif elec_c > 0:
+                dominant_cat = "ELECTRICITY"
+                system_en = "Electrical & Lighting Systems"
                 system_am = "የኤሌክትሪክና የመብራት መስመር"
-                rec_en = f"Audit circuit breakers & corridor switches in {d_name}."
+                rec_en = f"Audit circuit breakers & lighting feeders in {d_name}."
                 rec_am = f"በ{d_am} ውስጥ የኤሌክትሪክ ሰርኪዩት ብሬከሮችን መፈተሽ"
+            else:
+                dominant_cat = "DOORS_WINDOWS"
+                system_en = "General Structural & Facility Check"
+                system_am = "አጠቃላይ የህንጻና ክፍል ቁጥጥር"
+                rec_en = f"Routine preventive walkthrough for {d_name} ({occ_beds}/{total_beds} beds active)."
+                rec_am = f"በ{d_am} ውስጥ መደበኛ የጥገና ምርመራ"
 
             results.append(
                 {
@@ -754,16 +970,17 @@ class WachemoMLSuite:
                     "category": dominant_cat,
                     "signalsAnalyzed": {
                         "activeComplaints": len(dorm_complaints),
+                        "openTickets": open_c,
+                        "urgentTickets": urgent_c,
                         "occupancyPct": round(occ_ratio * 100, 1),
-                        "estimatedFacilityAgeYears": age_years,
                     },
                     "analysisEn": (
-                        f"Python RandomForest evaluated {len(dorm_complaints)} live tickets, {round(occ_ratio * 100, 1)}% bed occupancy, "
-                        f"and {age_years}-year infrastructure lifecycle -> {pred_label} failure risk ({risk_score}%)."
+                        f"Analyzed {len(dorm_complaints)} PostgreSQL ticket(s) ({open_c} open, {urgent_c} urgent/high) "
+                        f"and {round(occ_ratio * 100, 1)}% bed occupancy -> {pred_label} risk ({risk_score}%)."
                     ),
                     "analysisAm": (
-                        f"የPython RandomForest ሞዴል {len(dorm_complaints)} ቅሬታዎችን፣ {round(occ_ratio * 100, 1)}% የአልጋ አጠቃቀምን እና {age_years} ዓመት እድሜን በመተንተን "
-                        f"{risk_score}% ({pred_label}) የብልሽት ስጋት ተንብየዋል::"
+                        f"ከPostgreSQL የተገኙ {len(dorm_complaints)} ቅሬታዎች ({open_c} ክፍት፣ {urgent_c} አስቸኳይ) እና {round(occ_ratio * 100, 1)}% የአልጋ አጠቃቀም "
+                        f"ተተንትነው {risk_score}% ({pred_label}) የስጋት ደረጃ ተሰጥቷል::"
                     ),
                     "recommendationEn": rec_en,
                     "recommendationAm": rec_am,
@@ -773,9 +990,15 @@ class WachemoMLSuite:
         results.sort(key=lambda r: -r["risk"])
         return {
             "predictions": results,
-            "model": self.metrics["maintenanceRiskModel"],
+            "model": self.metrics.get("maintenanceRiskModel"),
+            "dataSource": "PostgreSQL" if db_source else "RequestPayload",
             "evaluatedDormitories": len(results),
+            "pythonVersion": platform.python_version(),
         }
 
 
-ml_suite = WachemoMLSuite()
+def real_db_rows_val(cnt: int) -> int:
+    return int(cnt)
+
+
+ml_suite = PostgresMLSuite()

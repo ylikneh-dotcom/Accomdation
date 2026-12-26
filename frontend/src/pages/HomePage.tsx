@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useAuth } from '../context/AuthContext';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
-import { aiAssistantService } from '../services/aiAssistantService';
+import { AskAiModal } from '../components/common/AskAiModal';
 import {
   LogIn,
   UserPlus,
@@ -16,16 +15,7 @@ import {
   Globe,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
-  Bot,
-  Send,
-  X,
-  HelpCircle,
-  CheckCircle2,
-  Clock,
-  Wrench,
-  KeyRound,
-  FileText
+  Sparkles
 } from 'lucide-react';
 
 // Authentic Wachemo University campus landmarks (5 slides with crystal-clear daylight fidelity)
@@ -62,32 +52,15 @@ interface HomePageProps {
   onNavigateToRegister: () => void;
 }
 
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'ai';
-  text: string;
-  amharicText?: string;
-  action?: 'REGISTER' | 'LOGIN' | null;
-  confidence?: number;
-  model?: string;
-  poweredBy?: 'PYTHON_ML' | 'LOCAL_FALLBACK';
-  time: string;
-}
-
 export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigateToRegister }) => {
-  const { officialStudents, dormitories, colleges, departments } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
-  const [mlHealthInfo, setMlHealthInfo] = useState<{ pythonVersion?: string; nlpAccuracy?: number } | null>(null);
 
   // Slideshow state
   const [currentSlide, setCurrentSlide] = useState(0);
 
-  // AI Assistant Modal / Drawer State
+  // Global Language-Sensitive Ask AI Modal
   const [showAiModal, setShowAiModal] = useState(false);
-  const [chatInput, setChatInput] = useState('');
-  const [isAiTyping, setIsAiTyping] = useState(false);
-  const chatMessagesEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-advance slideshow every 4.5 seconds
   useEffect(() => {
@@ -99,78 +72,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
 
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + CAMPUS_SLIDES.length) % CAMPUS_SLIDES.length);
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % CAMPUS_SLIDES.length);
-
-  // Initial welcome messages for AI Assistant
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome-1',
-      sender: 'ai',
-      text: 'Welcome to Wachemo University AI Smart Campus Assistant! I am here to help you with dormitory placement, registration, academic calendar 2026/27, student ID formats, and campus property governance. How can I assist you today?',
-      amharicText: 'እንኳን ወደ ዋቸሞ ዩኒቨርሲቲ ኤአይ (AI) ረዳት በደህና መጡ! ስለ ዶርም ምደባ፣ የተማሪዎች ምዝገባ (2026/27 ዓ.ም)፣ የተማሪ መታወቂያ ቅርፅ እና የካምፓስ ደንቦች ማንኛውንም ጥያቄ መጠየቅ ይችላሉ:: በምን ልርዳዎት?',
-      time: 'Just now'
-    }
-  ]);
-
-  useEffect(() => {
-    if (showAiModal) {
-      chatMessagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      void aiAssistantService.fetchMlHealth().then((info: any) => {
-        if (info && info.modelsLoaded) {
-          setMlHealthInfo({
-            pythonVersion: info.pythonVersion,
-            nlpAccuracy: info.metrics?.nlpCrossValAccuracy
-          });
-        }
-      });
-    }
-  }, [messages, showAiModal, isAiTyping]);
-
-  // AI Smart Response Engine powered by Python scikit-learn ML (+ local fallback)
-  const submitAiQuery = async (userText: string) => {
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: userText,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setChatInput('');
-    setIsAiTyping(true);
-
-    const totalBeds = dormitories.reduce((acc, d) => acc + d.totalBeds, 0);
-    const occupiedBeds = dormitories.reduce((acc, d) => acc + d.occupiedBeds, 0);
-    const response = await aiAssistantService.queryMlAssistant(userText, language, {
-      totalOfficialStudents: officialStudents.length,
-      totalBeds,
-      occupiedBeds,
-      totalColleges: colleges.length,
-      totalDepartments: departments.length
-    });
-    const aiMsg: ChatMessage = {
-      id: `ai-${Date.now()}`,
-      sender: 'ai',
-      text: response.text,
-      amharicText: response.amharicText,
-      action: response.action,
-      confidence: response.confidence,
-      model: response.model,
-      poweredBy: response.poweredBy,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    setMessages((prev) => [...prev, aiMsg]);
-    setIsAiTyping(false);
-  };
-
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-    void submitAiQuery(chatInput.trim());
-  };
-
-  const handleQuickQuestion = (q: string) => {
-    void submitAiQuery(q);
-  };
 
   return (
     <div className="relative w-full min-h-screen flex flex-col justify-between overflow-x-hidden bg-white dark:bg-[#030712] text-slate-900 dark:text-slate-100 transition-colors duration-200">
@@ -361,150 +262,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigateToLogin, onNavigat
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* INTERACTIVE AI ASSISTANT DIALOG / DRAWER                  */}
-      {/* ========================================================= */}
-      {showAiModal && (
-        <div 
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:justify-end sm:p-6 animate-in fade-in"
-          onClick={() => setShowAiModal(false)}
-        >
-          <div 
-            className="w-full sm:max-w-md h-[88vh] sm:h-[620px] bg-white dark:bg-[#071129] rounded-t-3xl sm:rounded-3xl border border-blue-200 dark:border-cyan-500/40 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-6 sm:slide-in-from-right-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* AI Header */}
-            <div className="p-4 bg-gradient-to-r from-sky-500 via-sky-600 to-blue-600 text-white flex items-center justify-between shrink-0 shadow-md">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/20">
-                  <Bot className="w-5 h-5 text-cyan-200" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold flex items-center space-x-1.5">
-                    <span>{language === 'am' ? 'የዋቸሞ ዩኒቨርሲቲ ኤአይ ረዳት' : 'Wachemo Campus AI Concierge'}</span>
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                  </h3>
-                  <div className="flex items-center space-x-1.5 text-[10px] text-cyan-100">
-                    <span className={`w-2 h-2 rounded-full animate-pulse ${mlHealthInfo ? 'bg-emerald-400' : 'bg-amber-300'}`} />
-                    <span>
-                      {mlHealthInfo
-                        ? `Python ${mlHealthInfo.pythonVersion || '3.12'} scikit-learn ML • Active`
-                        : (language === 'am' ? 'የ24/7 ስማርት ካምፓስ ድጋፍ' : 'Live Smart Campus Assistance')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAiModal(false)}
-                className="p-1.5 rounded-xl hover:bg-white/20 transition cursor-pointer text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Quick Suggestion Topic Pills powered by campusAssistant.json */}
-            <div className="p-2.5 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto text-[11px] font-semibold text-slate-700 dark:text-slate-300 no-scrollbar shrink-0">
-              {aiAssistantService.getQuickSuggestions().map((sug) => (
-                <button
-                  key={sug.id}
-                  onClick={() => handleQuickQuestion(language === 'am' ? sug.queryAm : sug.queryEn)}
-                  className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-400 transition cursor-pointer shrink-0"
-                >
-                  {language === 'am' ? sug.labelAm : sug.labelEn}
-                </button>
-              ))}
-            </div>
-
-            {/* Chat Messages Body */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-2xl p-3.5 shadow-sm leading-relaxed ${
-                      msg.sender === 'user'
-                        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-br-none'
-                        : 'bg-slate-100 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 rounded-bl-none border border-slate-200 dark:border-slate-800'
-                    }`}
-                  >
-                    <p>{language === 'am' && msg.amharicText ? msg.amharicText : msg.text}</p>
-
-                    {/* Interactive Action Shortcuts */}
-                    {msg.action === 'REGISTER' && (
-                      <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-end">
-                        <button
-                          onClick={() => {
-                            setShowAiModal(false);
-                            onNavigateToRegister();
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center space-x-1 shadow transition cursor-pointer"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>{language === 'am' ? 'አሁን ተመዝገብ (Register Now) →' : 'Register as Student →'}</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {msg.action === 'LOGIN' && (
-                      <div className="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-end">
-                        <button
-                          onClick={() => {
-                            setShowAiModal(false);
-                            onNavigateToLogin();
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center space-x-1 shadow transition cursor-pointer"
-                        >
-                          <LogIn className="w-3.5 h-3.5" />
-                          <span>{language === 'am' ? 'ወደ ፖርታል ግባ (Sign In) →' : 'Sign In to Portal →'}</span>
-                        </button>
-                      </div>
-                    )}
-
-                    <div className={`text-[9px] mt-1.5 font-mono flex items-center justify-between gap-2 ${msg.sender === 'user' ? 'text-cyan-100 text-right' : 'text-slate-400'}`}>
-                      <span>{msg.time}</span>
-                      {msg.sender === 'ai' && msg.poweredBy === 'PYTHON_ML' && (
-                        <span className="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700 font-bold">
-                          Python ML • {Math.round((msg.confidence || 0) * 100)}%
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              {isAiTyping && (
-                <div className="flex justify-start">
-                  <div className="p-3 rounded-2xl rounded-bl-none bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center space-x-1.5 text-slate-400 text-xs">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-500 animate-spin" />
-                    <span>{language === 'am' ? 'ኤአይ ረዳት በማሰብ ላይ...' : 'Campus AI is typing...'}</span>
-                  </div>
-                </div>
-              )}
-
-              <div ref={chatMessagesEndRef} />
-            </div>
-
-            {/* Input Bar */}
-            <form onSubmit={handleSendMessage} className="p-3 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center space-x-2 shrink-0">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={language === 'am' ? 'ስለ ዶርም፣ ምዝገባ ወይም ካምፓስ ይጠይቁ...' : 'Ask about dorms, curfew, registration, ID format...'}
-                className="flex-1 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
-              />
-              <button
-                type="submit"
-                className="p-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold transition shadow-md cursor-pointer shrink-0"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Language-Sensitive Global AI Modal */}
+      <AskAiModal
+        isOpen={showAiModal}
+        onClose={() => setShowAiModal(false)}
+        onNavigateToLogin={onNavigateToLogin}
+        onNavigateToRegister={onNavigateToRegister}
+      />
 
       {/* ========================================================= */}
       {/* FOOTER INFO BAR: 5 ITEMS MATCHING MOCKUP                  */}

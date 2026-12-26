@@ -100,7 +100,7 @@ export const INITIAL_SEMESTERS: Semester[] = [
 export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   {
     id: 'rec-1',
-    studentId: 'WCU/2026/0001',
+    studentId: 'WCU/2024/0001',
     fullName: 'Abebe Kebede Tadesse',
     amharicName: 'áŠ á‰ á‰  áŠ¨á‰ á‹° á‰³á‹°áˆ°',
     collegeName: 'College of Engineering and Technology',
@@ -115,7 +115,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-2',
-    studentId: 'WCU/2026/0002',
+    studentId: 'WCU/2024/0002',
     fullName: 'Tigist Haile Mengistu',
     amharicName: 'á‰µá‹•áŒáˆµá‰µ áŠƒá‹­áˆŒ áˆ˜áŠ•áŒáˆµá‰±',
     collegeName: 'College of Natural and Computational Sciences',
@@ -130,7 +130,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-3',
-    studentId: 'WCU/2026/0003',
+    studentId: 'WCU/2023/0003',
     fullName: 'Daniel Getachew Bekele',
     amharicName: 'á‹³áŠ•áŠ¤áˆ áŒŒá‰³á‰¸á‹ á‰ á‰€áˆˆ',
     collegeName: 'College of Business and Economics',
@@ -145,7 +145,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-4',
-    studentId: 'WCU/2026/0004',
+    studentId: 'WCU/2024/0004',
     fullName: 'Meron Alemayehu Zewde',
     amharicName: 'áˆœáˆ®áŠ• áŠ áˆˆáˆ›á‹¨áˆ á‹˜á‹á‹´',
     collegeName: 'College of Medicine and Health Sciences',
@@ -160,7 +160,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-5',
-    studentId: 'WCU/2026/0005',
+    studentId: 'WCU/2022/0005',
     fullName: 'Yonas Berhanu Tefera',
     amharicName: 'á‹®áŠ“áˆµ á‰¥áˆ­áˆƒáŠ‘ á‰°áˆáˆ«',
     collegeName: 'College of Engineering and Technology',
@@ -175,7 +175,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-6',
-    studentId: 'WCU/2026/0006',
+    studentId: 'WCU/2024/0006',
     fullName: 'Selamawit Desta Kassa',
     amharicName: 'áˆ°áˆ‹áˆ›á‹Šá‰µ á‹°áˆµá‰³ áŠ«áˆ³',
     collegeName: 'College of Agricultural Sciences',
@@ -190,7 +190,7 @@ export const INITIAL_OFFICIAL_STUDENTS: OfficialStudentRecord[] = [
   },
   {
     id: 'rec-7',
-    studentId: 'WCU/2026/0007',
+    studentId: 'WCU/2023/0007',
     fullName: 'Biruk Wolde Gidey',
     amharicName: 'á‰¥áˆ©áŠ­ á‹ˆáˆá‹´ áŒŠá‹°á‹­',
     collegeName: 'College of Engineering and Technology',
@@ -292,7 +292,7 @@ export const INITIAL_USERS: User[] = [
     name: 'Abebe Kebede Tadesse',
     amharicName: 'áŠ á‰ á‰  áŠ¨á‰ á‹° á‰³á‹°áˆ°',
     email: 'abebe.wu@wachemo.edu.et',
-    studentId: 'WCU/2026/0001',
+    studentId: 'WCU/2024/0001',
     password: 'password123',
     role: 'STUDENT',
     collegeId: 'col-1',
@@ -421,10 +421,10 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'FULL',
     beds: [
-      { id: 'b-101-1', roomId: 'room-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0001', studentName: 'Abebe Kebede Tadesse', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-2', roomId: 'room-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0011', studentName: 'Chala Demissie', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-3', roomId: 'room-101', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0012', studentName: 'Kidus Yohannes', studentDepartment: 'Computer Science', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-101-4', roomId: 'room-101', bedNumber: 'Bed 4 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0013', studentName: 'Henok Tilahun', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' }
+      { id: 'b-101-1', roomId: 'room-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0001', studentName: 'Abebe Kebede Tadesse', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-2', roomId: 'room-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2024/0011', studentName: 'Chala Demissie', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-3', roomId: 'room-101', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0012', studentName: 'Kidus Yohannes', studentDepartment: 'Computer Science', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-101-4', roomId: 'room-101', bedNumber: 'Bed 4 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2024/0013', studentName: 'Henok Tilahun', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' }
     ]
   },
   {
@@ -438,9 +438,9 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'ACCESSIBLE',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-102-1', roomId: 'room-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0020', studentName: 'Samuel Alemu', studentDepartment: 'Civil Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
+      { id: 'b-102-1', roomId: 'room-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0020', studentName: 'Samuel Alemu', studentDepartment: 'Civil Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
       { id: 'b-102-2', roomId: 'room-102', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
-      { id: 'b-102-3', roomId: 'room-102', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0021', studentName: 'Mulugeta Kassa', studentDepartment: 'Mechanical Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
+      { id: 'b-102-3', roomId: 'room-102', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0021', studentName: 'Mulugeta Kassa', studentDepartment: 'Mechanical Engineering', studentBatch: '2024', assignedDate: '2024-10-06' },
       { id: 'b-102-4', roomId: 'room-102', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
   },
@@ -455,7 +455,7 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-103-1', roomId: 'room-103', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0030', studentName: 'Binyam Fikre', studentDepartment: 'Electrical & Computer Engineering', studentBatch: '2024' },
+      { id: 'b-103-1', roomId: 'room-103', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0030', studentName: 'Binyam Fikre', studentDepartment: 'Electrical & Computer Engineering', studentBatch: '2024' },
       { id: 'b-103-2', roomId: 'room-103', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
       { id: 'b-103-3', roomId: 'room-103', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
       { id: 'b-103-4', roomId: 'room-103', bedNumber: 'Bed 4 (Upper)', status: 'MAINTENANCE' }
@@ -472,9 +472,9 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-201-1', roomId: 'room-201', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2025/0110', studentName: 'Nigus Haile', studentDepartment: 'Economics', studentBatch: '2023' },
-      { id: 'b-201-2', roomId: 'room-201', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2025/0111', studentName: 'Eyob Solomon', studentDepartment: 'Management', studentBatch: '2023' },
-      { id: 'b-201-3', roomId: 'room-201', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2025/0112', studentName: 'Natnael Girma', studentDepartment: 'Economics', studentBatch: '2023' },
+      { id: 'b-201-1', roomId: 'room-201', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2023/0110', studentName: 'Nigus Haile', studentDepartment: 'Economics', studentBatch: '2023' },
+      { id: 'b-201-2', roomId: 'room-201', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2023/0111', studentName: 'Eyob Solomon', studentDepartment: 'Management', studentBatch: '2023' },
+      { id: 'b-201-3', roomId: 'room-201', bedNumber: 'Bed 3 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2023/0112', studentName: 'Natnael Girma', studentDepartment: 'Economics', studentBatch: '2023' },
       { id: 'b-201-4', roomId: 'room-201', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
   },
@@ -506,8 +506,8 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'ACCESSIBLE',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-46-101-1', roomId: 'room-46-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0002', studentName: 'Tigist Hailegiorgis Mekonnen', studentDepartment: 'Medicine (MD)', studentBatch: '2024', assignedDate: '2024-10-05' },
-      { id: 'b-46-101-2', roomId: 'room-46-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2026/0041', studentName: 'Hanna Bekele Tadesse', studentDepartment: 'Nursing', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-101-1', roomId: 'room-46-101', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0002', studentName: 'Tigist Hailegiorgis Mekonnen', studentDepartment: 'Medicine (MD)', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-101-2', roomId: 'room-46-101', bedNumber: 'Bed 2 (Upper)', status: 'OCCUPIED', studentId: 'WCU/2024/0041', studentName: 'Hanna Bekele Tadesse', studentDepartment: 'Nursing', studentBatch: '2024', assignedDate: '2024-10-05' },
       { id: 'b-46-101-3', roomId: 'room-46-101', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
       { id: 'b-46-101-4', roomId: 'room-46-101', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
     ]
@@ -523,7 +523,7 @@ export const INITIAL_ROOMS: Room[] = [
     roomType: 'STANDARD',
     status: 'AVAILABLE',
     beds: [
-      { id: 'b-46-102-1', roomId: 'room-46-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2026/0004', studentName: 'Meron Tadesse Ayele', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
+      { id: 'b-46-102-1', roomId: 'room-46-102', bedNumber: 'Bed 1 (Lower)', status: 'OCCUPIED', studentId: 'WCU/2024/0004', studentName: 'Meron Tadesse Ayele', studentDepartment: 'Software Engineering', studentBatch: '2024', assignedDate: '2024-10-05' },
       { id: 'b-46-102-2', roomId: 'room-46-102', bedNumber: 'Bed 2 (Upper)', status: 'AVAILABLE' },
       { id: 'b-46-102-3', roomId: 'room-46-102', bedNumber: 'Bed 3 (Lower)', status: 'AVAILABLE' },
       { id: 'b-46-102-4', roomId: 'room-46-102', bedNumber: 'Bed 4 (Upper)', status: 'AVAILABLE' }
@@ -551,9 +551,9 @@ export const INITIAL_ROOMS: Room[] = [
 export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   {
     id: 'app-1',
-    studentId: 'WCU/2026/0001',
+    studentId: 'WCU/2024/0001',
     studentName: 'Abebe Kebede Tadesse',
-    studentIdNumber: 'WCU/2026/0001',
+    studentIdNumber: 'WCU/2024/0001',
     gender: 'MALE',
     college: 'College of Engineering and Technology',
     department: 'Software Engineering',
@@ -577,9 +577,9 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   },
   {
     id: 'app-2',
-    studentId: 'WCU/2026/0003',
+    studentId: 'WCU/2023/0003',
     studentName: 'Daniel Getachew Bekele',
-    studentIdNumber: 'WCU/2026/0003',
+    studentIdNumber: 'WCU/2023/0003',
     gender: 'MALE',
     college: 'College of Business and Economics',
     department: 'Accounting and Finance',
@@ -600,9 +600,9 @@ export const INITIAL_APPLICATIONS: AccommodationApplication[] = [
   },
   {
     id: 'app-3',
-    studentId: 'WCU/2026/0005',
+    studentId: 'WCU/2022/0005',
     studentName: 'Yonas Berhanu Tefera',
-    studentIdNumber: 'WCU/2026/0005',
+    studentIdNumber: 'WCU/2022/0005',
     gender: 'MALE',
     college: 'College of Engineering and Technology',
     department: 'Electrical & Computer Engineering',
@@ -652,7 +652,7 @@ export const INITIAL_PROPERTIES: Property[] = [
     purchaseDate: '2023-08-15',
     condition: 'GOOD',
     serialNumber: 'SN-MAT-1011',
-    assignedTo: 'Abebe Kebede (WCU/2026/0001)',
+    assignedTo: 'Abebe Kebede (WCU/2024/0001)',
     imageUrl: '/assets/images/properties/dorm_mattress.jpg',
     images: ['/assets/images/properties/dorm_mattress.jpg']
   },
@@ -722,7 +722,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-1',
     ticketNumber: 'WU-MNT-2024-001',
-    studentId: 'WCU/2026/0001',
+    studentId: 'WCU/2024/0001',
     studentName: 'Abebe Kebede Tadesse',
     studentPhone: '+251 922 123456',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -740,7 +740,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-2',
     ticketNumber: 'WU-MNT-2024-002',
-    studentId: 'WCU/2026/0030',
+    studentId: 'WCU/2024/0030',
     studentName: 'Binyam Fikre',
     studentPhone: '+251 911 556677',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -756,7 +756,7 @@ export const INITIAL_MAINTENANCE_COMPLAINTS: MaintenanceComplaint[] = [
   {
     id: 'maint-3',
     ticketNumber: 'WU-MNT-2024-003',
-    studentId: 'WCU/2026/0020',
+    studentId: 'WCU/2024/0020',
     studentName: 'Samuel Alemu',
     studentPhone: '+251 944 332211',
     dormitoryName: 'Block 45 - Tewodros Hall (Men)',
@@ -801,7 +801,7 @@ export const INITIAL_AUDIT_LOGS: SystemAuditLog[] = [
     userName: 'Proctor Tariku Mengistu',
     userRole: 'DORMITORY_MANAGER',
     action: 'STUDENT_CHECK_IN',
-    details: 'Completed physical key issuance and bed check-in verification for student WCU/2026/0001.',
+    details: 'Completed physical key issuance and bed check-in verification for student WCU/2024/0001.',
     ipAddress: '10.240.16.89'
   }
 ];

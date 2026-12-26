@@ -38,22 +38,117 @@ interface VerificationResult {
   flagReason?: string;
 }
 
+export const extractBatchYear = (batch?: string): string => {
+  const m = String(batch || '').match(/\b(20\d{2})\b/);
+  return m ? m[1] : '';
+};
+
+export const alignStudentIdWithBatch = (studentId?: string, batch?: string): string => {
+  const cleanId = String(studentId || '').trim().toUpperCase();
+  if (!cleanId || cleanId === 'PENDING-ID') return cleanId || 'PENDING-ID';
+  const batchYear = extractBatchYear(batch);
+  // Matches WCU/2024/0001, WCU/2024/001, and legacy WU/2024/001
+  const m = cleanId.match(/^(?:WCU|WU)\/(\d{4})\/([A-Z0-9]{1,6})$/i);
+  if (m) {
+    const targetYear = batchYear || m[1];
+    const seq = m[2].toUpperCase();
+    const paddedSeq = seq.length < 4 ? seq.padStart(4, '0') : seq;
+    return `WCU/${targetYear}/${paddedSeq}`;
+  }
+  return cleanId;
+};
+
+export const isStudentIdMatchingBatch = (studentId?: string, batch?: string): boolean => {
+  const cleanId = String(studentId || '').trim().toUpperCase();
+  if (!cleanId || cleanId === 'PENDING-ID') return true;
+  const batchYear = extractBatchYear(batch);
+  if (!batchYear) return true;
+  const m = cleanId.match(/^WCU\/(\d{4})\/([A-Z0-9]{4})$/i);
+  if (!m) return false;
+  return m[1] === batchYear;
+};
+
+export const isValidEthiopianMobilePhone = (phone?: string): boolean => {
+  const trimmed = String(phone || '').trim();
+  // Strictly +251 9* *** **** (optional single spaces after +251, 9*, ***) OR 9******** (exact 9 digits starting with 9)
+  return /^(?:\+251\s?9\d\s?\d{3}\s?\d{4}|9\d{8})$/.test(trimmed);
+};
+
+interface TempIdDispatchResult {
+  success: boolean;
+  smtpConfigured?: boolean;
+  deliveryMode?: 'SMTP';
+  message: string;
+  flagReason?: string;
+}
+
+interface LoginResult {
+  success: boolean;
+  message?: string;
+  requiresTempIdVerification?: boolean;
+  requiresLoginEmailOtp?: boolean;
+  pendingUser?: User;
+}
+
 interface AuthContextType {
   currentUser: User | null;
   role: UserRole | null;
   setCurrentUser: (user: User | null) => void;
-  login: (identifier: string, password?: string) => { success: boolean; message?: string };
+  login: (identifier: string, password?: string) => LoginResult;
   logout: () => void;
   switchRole: (role: UserRole) => void;
 
+  // Email Temporary ID & Verification Actions (delivered strictly to Gmail/Email Inbox)
+  sendTemporaryIdToEmail: (email: string, recipientName: string, purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL') => Promise<TempIdDispatchResult>;
+  verifyTemporaryIdCode: (email: string, tempId: string) => Promise<{ success: boolean; message: string }>;
+  verifyStudentLoginOtp: (params: { userId: string; code: string }) => Promise<{ success: boolean; message: string; user?: User }>;
+  validateStudentForEmailTempId: (data: {
+    studentCategory?: StudentCategory;
+    studentId: string;
+    entranceId?: string;
+    nationalIdFan?: string;
+    fullName: string;
+    email: string;
+    collegeName: string;
+    departmentName: string;
+    batch: string;
+    semester: string;
+  }) => Promise<TempIdDispatchResult>;
+  verifyStaffTempIdAndActivate: (params: {
+    userId: string;
+    tempId: string;
+    newEmail?: string;
+    newPassword?: string;
+  }) => Promise<{ success: boolean; message: string; user?: User }>;
+  changeCredentialsByEmail: (params: {
+    currentEmail: string;
+    tempId: string;
+    newEmail?: string;
+    newPassword?: string;
+  }) => Promise<{ success: boolean; message: string }>;
+
   // Verification & Registration
   officialStudents: OfficialStudentRecord[];
+  verifyStudentSelfAgainstAdminFile: (data: {
+    studentCategory?: StudentCategory;
+    studentId: string;
+    entranceId?: string;
+    nationalIdFan?: string;
+    fullName: string;
+    collegeName: string;
+    departmentName: string;
+    batch: string;
+    semester: string;
+  }) => VerificationResult;
+  alignAllStudentIdsToBatch: () => number;
   registerAndVerifyStudent: (data: {
     studentCategory?: StudentCategory;
     studentId: string;
     entranceId?: string;
     nationalIdFan?: string;
     fullName: string;
+    email?: string;
+    temporaryId?: string;
     phone?: string;
     collegeName: string;
     departmentName: string;
@@ -95,7 +190,7 @@ interface AuthContextType {
   deleteDepartment: (id: string) => { success: boolean; message: string };
 
   // Staff Actions (Admin can add and control all staff)
-  addStaffUser: (user: Omit<User, 'id' | 'status'>) => void;
+  addStaffUser: (user: Omit<User, 'id' | 'status'>) => { user: User; dispatchPromise: Promise<TempIdDispatchResult> };
   updateStaffUser: (id: string, updated: Partial<User>) => void;
 
   // Accommodation Actions
@@ -121,19 +216,29 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Load or initialize state from localStorage
+  // Load or initialize state from localStorage (with automatic WCU/<batch>/**** healing)
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('wu_current_user');
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    const parsed: User = JSON.parse(saved);
+    if (parsed.role === 'STUDENT' && parsed.studentId && parsed.batch) {
+      return { ...parsed, studentId: alignStudentIdWithBatch(parsed.studentId, parsed.batch) };
+    }
+    return parsed;
   });
 
   const [officialStudents, setOfficialStudents] = useState<OfficialStudentRecord[]>(() => {
     const saved = localStorage.getItem('wu_official_students');
-    if (!saved) return INITIAL_OFFICIAL_STUDENTS;
+    const normalizeList = (list: OfficialStudentRecord[]) =>
+      list.map(s => ({
+        ...s,
+        studentId: alignStudentIdWithBatch(s.studentId, s.batch)
+      }));
+    if (!saved) return normalizeList(INITIAL_OFFICIAL_STUDENTS);
     const parsed: OfficialStudentRecord[] = JSON.parse(saved);
     const existingIds = new Set(parsed.map(s => s.id));
     const missingSeeds = INITIAL_OFFICIAL_STUDENTS.filter(s => !existingIds.has(s.id));
-    return missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed;
+    return normalizeList(missingSeeds.length > 0 ? [...parsed, ...missingSeeds] : parsed);
   });
 
   const [colleges, setColleges] = useState<College[]>(() => {
@@ -156,12 +261,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [rooms, setRooms] = useState<Room[]>(() => {
     const saved = localStorage.getItem('wu_rooms');
-    return saved ? JSON.parse(saved) : INITIAL_ROOMS;
+    const list: Room[] = saved ? JSON.parse(saved) : INITIAL_ROOMS;
+    return list.map(r => ({
+      ...r,
+      beds: r.beds.map(b =>
+        b.studentId && b.studentBatch
+          ? { ...b, studentId: alignStudentIdWithBatch(b.studentId, b.studentBatch) }
+          : b
+      )
+    }));
   });
 
   const [applications, setApplications] = useState<AccommodationApplication[]>(() => {
     const saved = localStorage.getItem('wu_applications');
-    return saved ? JSON.parse(saved) : INITIAL_APPLICATIONS;
+    const list: AccommodationApplication[] = saved ? JSON.parse(saved) : INITIAL_APPLICATIONS;
+    return list.map(a => ({
+      ...a,
+      studentId: alignStudentIdWithBatch(a.studentId, a.batch),
+      studentIdNumber: alignStudentIdWithBatch(a.studentIdNumber, a.batch)
+    }));
   });
 
   const [properties, setProperties] = useState<Property[]>(() => {
@@ -190,8 +308,142 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [allUsers, setAllUsers] = useState<User[]>(() => {
     const saved = localStorage.getItem('wu_all_users');
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
+    const list: User[] = saved ? JSON.parse(saved) : INITIAL_USERS;
+    return list.map(u =>
+      u.role === 'STUDENT' && u.studentId && u.batch
+        ? { ...u, studentId: alignStudentIdWithBatch(u.studentId, u.batch) }
+        : u
+    );
   });
+
+  const BACKEND_API = 'http://localhost:5000';
+
+  const sendTemporaryIdToEmail = async (
+    email: string,
+    recipientName: string,
+    purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL'
+  ): Promise<TempIdDispatchResult> => {
+    const cleanEmail = email.trim().toLowerCase();
+
+    try {
+      const res = await fetch(`${BACKEND_API}/api/auth/send-temp-id`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, recipientName, purpose }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        logAudit('TEMP_ID_EMAILED', `Sent Temporary ID strictly to Gmail/email ${cleanEmail} for ${purpose} [SMTP].`);
+        return {
+          success: true,
+          smtpConfigured: true,
+          deliveryMode: 'SMTP',
+          message: data.message || `Temporary ID sent to ${cleanEmail}. Check your Gmail inbox.`
+        };
+      }
+      return {
+        success: false,
+        smtpConfigured: data?.smtpConfigured,
+        message: data?.error || 'Could not send Temporary ID to Gmail. Check Admin SMTP settings.'
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Backend mail server on port 5000 is offline. Start backend and configure Gmail SMTP so Temporary ID can be sent to your Gmail account.'
+      };
+    }
+  };
+
+  const verifyTemporaryIdCode = async (email: string, tempId: string): Promise<{ success: boolean; message: string }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = tempId.trim().toUpperCase();
+    if (!cleanEmail || !cleanCode) {
+      return { success: false, message: 'Email and Temporary ID are required.' };
+    }
+
+    try {
+      const res = await fetch(`${BACKEND_API}/api/auth/verify-temp-id`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, tempId: cleanCode }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
+        return { success: true, message: data.message || 'Email verified successfully.' };
+      }
+      return {
+        success: false,
+        message: data?.error || 'Temporary ID does not match the code sent to your Gmail account.'
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Cannot reach backend verification server on port 5000.'
+      };
+    }
+  };
+
+  const syncPostgres = (path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown) => {
+    void fetch(`${BACKEND_API}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }).catch(() => {
+      // Backend or PostgreSQL temporarily unreachable; local cache stays intact
+    });
+  };
+
+  // Hydrate live PostgreSQL state on initial mount when backend is online
+  useEffect(() => {
+    let active = true;
+    void fetch(`${BACKEND_API}/api/bootstrap`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!active || !data || data.source !== 'PostgreSQL') return;
+        if (Array.isArray(data.colleges) && data.colleges.length > 0) setColleges(data.colleges);
+        if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
+        if (Array.isArray(data.officialStudents) && data.officialStudents.length > 0) {
+          setOfficialStudents((data.officialStudents as OfficialStudentRecord[]).map(s => ({
+            ...s,
+            studentId: alignStudentIdWithBatch(s.studentId, s.batch)
+          })));
+        }
+        if (Array.isArray(data.allUsers) && data.allUsers.length > 0) {
+          setAllUsers((data.allUsers as User[]).map(u =>
+            u.role === 'STUDENT' && u.studentId && u.batch
+              ? { ...u, studentId: alignStudentIdWithBatch(u.studentId, u.batch) }
+              : u
+          ));
+        }
+        if (Array.isArray(data.dormitories) && data.dormitories.length > 0) setDormitories(data.dormitories);
+        if (Array.isArray(data.rooms) && data.rooms.length > 0) {
+          setRooms((data.rooms as Room[]).map(r => ({
+            ...r,
+            beds: r.beds.map(b =>
+              b.studentId && b.studentBatch
+                ? { ...b, studentId: alignStudentIdWithBatch(b.studentId, b.studentBatch) }
+                : b
+            )
+          })));
+        }
+        if (Array.isArray(data.applications)) {
+          setApplications((data.applications as AccommodationApplication[]).map(a => ({
+            ...a,
+            studentId: alignStudentIdWithBatch(a.studentId, a.batch),
+            studentIdNumber: alignStudentIdWithBatch(a.studentIdNumber, a.batch)
+          })));
+        }
+        if (Array.isArray(data.properties) && data.properties.length > 0) setProperties(data.properties);
+        if (Array.isArray(data.complaints)) setComplaints(data.complaints);
+        if (Array.isArray(data.auditLogs) && data.auditLogs.length > 0) setAuditLogs(data.auditLogs);
+      })
+      .catch(() => {
+        // Offline fallback uses cached localStorage / seed state
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Sync state to localStorage
   useEffect(() => {
@@ -257,8 +509,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuditLogs(prev => [newLog, ...prev]);
   };
 
-  // Role-based Login handler with ID number / email and password
-  const login = (identifier: string, password?: string): { success: boolean; message?: string } => {
+  // Role-based Login handler with ID number / email, password, and Temporary ID email check
+  const login = (identifier: string, password?: string): LoginResult => {
     const trimmed = identifier.trim().toLowerCase();
     const cleanPass = password?.trim() || '';
 
@@ -294,9 +546,383 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
+    // Require email Temporary ID verification for newly invited staff accounts
+    if (matched.emailVerified === false) {
+      logAudit('STAFF_TEMP_ID_CHECK_REQUIRED', `Staff user ${matched.email} prompted to verify Temporary ID sent to email.`);
+      return {
+        success: false,
+        requiresTempIdVerification: true,
+        pendingUser: matched,
+        message: `First-time verification required: Enter the Temporary ID sent to ${matched.email} to confirm your account (and optionally update your email/password).`
+      };
+    }
+
+    // Require 6-digit email verification code on EVERY student login after registration
+    if (matched.role === 'STUDENT') {
+      logAudit('STUDENT_LOGIN_OTP_REQUIRED', `Student ${matched.studentId || matched.email} prompted for 6-digit email login verification.`);
+      return {
+        success: false,
+        requiresLoginEmailOtp: true,
+        pendingUser: matched,
+        message: `Security verification required: Enter the 6-digit code sent to ${matched.email} to finish signing in.`
+      };
+    }
+
     setCurrentUser(matched);
     logAudit('USER_LOGIN', `User ${matched.name} (${matched.role}) logged in successfully via ${matched.studentId || matched.email}.`);
     return { success: true };
+  };
+
+  const verifyStudentLoginOtp = async (params: {
+    userId: string;
+    code: string;
+  }): Promise<{ success: boolean; message: string; user?: User }> => {
+    const target = allUsers.find(u => u.id === params.userId && u.role === 'STUDENT');
+    if (!target) {
+      return { success: false, message: 'Student account not found.' };
+    }
+    const cleanCode = params.code.replace(/\D/g, '');
+    if (cleanCode.length !== 6) {
+      return { success: false, message: 'Please enter the exact 6-digit verification code sent to your email.' };
+    }
+    const check = await verifyTemporaryIdCode(target.email, cleanCode);
+    if (!check.success) {
+      return { success: false, message: check.message };
+    }
+    setCurrentUser(target);
+    logAudit('USER_LOGIN', `Student ${target.name} (${target.studentId || target.email}) logged in after 6-digit email verification.`);
+    return { success: true, message: '6-digit email verification confirmed!', user: target };
+  };
+
+  const verifyStaffTempIdAndActivate = async (params: {
+    userId: string;
+    tempId: string;
+    newEmail?: string;
+    newPassword?: string;
+  }) => {
+    const target = allUsers.find(u => u.id === params.userId);
+    if (!target) {
+      return { success: false, message: 'Staff account not found.' };
+    }
+    const check = await verifyTemporaryIdCode(target.email, params.tempId);
+    if (!check.success) {
+      return { success: false, message: check.message };
+    }
+
+    const updatedEmail = params.newEmail?.trim().toLowerCase() || target.email;
+    const updatedPassword = params.newPassword && params.newPassword.trim().length >= 6 ? params.newPassword.trim() : target.password;
+    const updatedUser: User = {
+      ...target,
+      email: updatedEmail,
+      password: updatedPassword,
+      emailVerified: true,
+      temporaryId: undefined
+    };
+
+    setAllUsers(prev => prev.map(u => u.id === target.id ? updatedUser : u));
+    setCurrentUser(updatedUser);
+    syncPostgres(`/api/staff/${target.id}`, 'PATCH', {
+      email: updatedEmail,
+      password: updatedPassword,
+      emailVerified: true,
+      temporaryId: null
+    });
+    logAudit('STAFF_EMAIL_VERIFIED_ACTIVATED', `Staff member ${target.name} confirmed Temporary ID and activated account (${updatedEmail}).`);
+    return { success: true, message: 'Temporary ID verified! Account activated.', user: updatedUser };
+  };
+
+  const changeCredentialsByEmail = async (params: {
+    currentEmail: string;
+    tempId: string;
+    newEmail?: string;
+    newPassword?: string;
+  }): Promise<{ success: boolean; message: string }> => {
+    const lookupEmail = params.currentEmail.trim().toLowerCase();
+    const user = allUsers.find(u => u.email.toLowerCase() === lookupEmail);
+    if (!user) {
+      return { success: false, message: `No account found with email ${lookupEmail}.` };
+    }
+
+    const verifyTargetEmail = (params.newEmail && params.newEmail.trim()) ? params.newEmail.trim().toLowerCase() : lookupEmail;
+    const check = await verifyTemporaryIdCode(verifyTargetEmail, params.tempId);
+    if (!check.success) {
+      // Also allow checking token sent to currentEmail when user only enters newPassword
+      const fallbackCheck = await verifyTemporaryIdCode(lookupEmail, params.tempId);
+      if (!fallbackCheck.success) {
+        return check;
+      }
+    }
+
+    const finalEmail = params.newEmail?.trim() ? params.newEmail.trim().toLowerCase() : user.email;
+    const finalPass = params.newPassword?.trim() && params.newPassword.trim().length >= 6 ? params.newPassword.trim() : user.password;
+
+    const updatedUser: User = {
+      ...user,
+      email: finalEmail,
+      password: finalPass,
+      emailVerified: true
+    };
+
+    setAllUsers(prev => prev.map(u => u.id === user.id ? updatedUser : u));
+    if (currentUser?.id === user.id) {
+      setCurrentUser(updatedUser);
+    }
+
+    void fetch(`${BACKEND_API}/api/auth/change-by-email`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        currentEmail: lookupEmail,
+        targetEmail: verifyTargetEmail,
+        newEmail: finalEmail !== user.email ? finalEmail : undefined,
+        newPassword: finalPass !== user.password ? finalPass : undefined,
+        tempId: params.tempId.trim()
+      }),
+    }).catch(() => {});
+
+    logAudit('CREDENTIALS_CHANGED_BY_EMAIL', `User ${user.name} verified email and updated ${finalEmail !== user.email ? 'email ' : ''}${finalPass !== user.password ? 'password' : ''}.`);
+    return {
+      success: true,
+      message: `Security update confirmed via email verification!${finalEmail !== user.email ? ` New email: ${finalEmail}.` : ''}`
+    };
+  };
+
+  // Self-verification check against the Admin Official File before sending Temp ID / registering
+  const verifyStudentSelfAgainstAdminFile = (data: {
+    studentCategory?: StudentCategory;
+    studentId: string;
+    entranceId?: string;
+    nationalIdFan?: string;
+    fullName: string;
+    collegeName: string;
+    departmentName: string;
+    batch: string;
+    semester: string;
+  }): VerificationResult => {
+    const category: StudentCategory = data.studentCategory || 'SENIOR';
+    const cleanName = data.fullName.trim().toLowerCase();
+
+    if (category === 'FRESHMAN' || category === 'REMEDIAL') {
+      const cleanEntranceId = (data.entranceId || '').trim().toUpperCase();
+      const fanDigits = (data.nationalIdFan || '').replace(/\D/g, '');
+      if (!cleanEntranceId) {
+        return {
+          success: false,
+          message: `Please enter your official ${category === 'FRESHMAN' ? 'Freshman' : 'Remedial'} Entrance ID.`
+        };
+      }
+      if (fanDigits.length !== 16) {
+        return {
+          success: false,
+          message: 'Valid 16-digit National ID / FAN (Fayda Alias Number) is required.'
+        };
+      }
+      const duplicateFanUser = allUsers.find(u => u.nationalIdFan && u.nationalIdFan === fanDigits);
+      if (duplicateFanUser) {
+        return {
+          success: false,
+          message: `Security Alert: National ID / FAN (${fanDigits}) is already linked to account (${duplicateFanUser.studentId}).`
+        };
+      }
+      const alreadyUser = allUsers.find(u => u.entranceId?.toUpperCase() === cleanEntranceId);
+      if (alreadyUser) {
+        return {
+          success: false,
+          message: `Security Alert: Entrance ID ${cleanEntranceId} is already registered (${alreadyUser.studentId}).`
+        };
+      }
+
+      const officialRecord = officialStudents.find(s => {
+        const recCat = s.studentCategory || 'SENIOR';
+        const matchEnt = s.entranceId?.trim().toUpperCase() === cleanEntranceId;
+        const matchFallbackId = recCat === category && s.studentId?.trim().toUpperCase() === cleanEntranceId;
+        return recCat === category && (matchEnt || matchFallbackId);
+      });
+
+      if (!officialRecord) {
+        return {
+          success: false,
+          message: `Official File Not Found: Entrance ID ${cleanEntranceId} is not present in the Admin ${category} student file.`
+        };
+      }
+      if (officialRecord.status === 'REJECTED') {
+        return {
+          success: false,
+          message: `Registration Blocked: Your ${category} Admin file record (${cleanEntranceId}) is marked REJECTED.`
+        };
+      }
+      if (officialRecord.isRegistered) {
+        return {
+          success: false,
+          message: `This ${category} Entrance ID (${cleanEntranceId}) has already been verified and registered.`
+        };
+      }
+
+      const nameMatch =
+        officialRecord.fullName.trim().toLowerCase() === cleanName ||
+        (officialRecord.amharicName && officialRecord.amharicName.trim() === data.fullName.trim());
+      if (!nameMatch) {
+        setOfficialStudents(prev => prev.map(s =>
+          s.id === officialRecord.id
+            ? { ...s, status: 'FLAGGED', notes: `${category} self-verification failed: Full Name mismatch` }
+            : s
+        ));
+        return {
+          success: false,
+          flagReason: 'Name Mismatch',
+          message: 'Self-Verification Failed: Full Name does not match the Admin official file for this Entrance ID.'
+        };
+      }
+
+      if (officialRecord.nationalIdFan) {
+        const fileFan = officialRecord.nationalIdFan.replace(/\D/g, '');
+        if (fileFan && fileFan !== fanDigits) {
+          setOfficialStudents(prev => prev.map(s =>
+            s.id === officialRecord.id
+              ? { ...s, status: 'FLAGGED', notes: `${category} self-verification failed: 16-digit FAN mismatch` }
+              : s
+          ));
+          return {
+            success: false,
+            flagReason: 'FAN Mismatch',
+            message: 'Self-Verification Failed: Entered 16-digit National ID / FAN does not match the Admin file record.'
+          };
+        }
+      }
+
+      const batchYear = extractBatchYear(officialRecord.batch) || String(new Date().getFullYear());
+      return {
+        success: true,
+        matchedRecord: officialRecord,
+        message: `Admin File Verified: ${officialRecord.fullName} (${category} • Batch ${batchYear} • WCU/${batchYear}/**** will be issued).`
+      };
+    }
+
+    // SENIOR verification against Admin official file
+    const cleanId = data.studentId.trim().toUpperCase();
+    const idMatch = cleanId.match(/^WCU\/(\d{4})\/([A-Z0-9]{4})$/i);
+    if (!idMatch) {
+      return {
+        success: false,
+        message: 'Student ID must strictly follow WCU/batch/**** (e.g. WCU/2024/0001).'
+      };
+    }
+
+    const idYear = idMatch[1];
+    const normalBatchYear = extractBatchYear(data.batch);
+    if (normalBatchYear && idYear !== normalBatchYear) {
+      return {
+        success: false,
+        flagReason: 'ID Batch Mismatch',
+        message: `ID Batch Mismatch: Student ID year (${idYear}) must equal your selected Batch (${data.batch}). Expected format: WCU/${normalBatchYear}/${idMatch[2]}.`
+      };
+    }
+
+    const existingUser = allUsers.find(u => u.studentId?.toUpperCase() === cleanId);
+    if (existingUser) {
+      return {
+        success: false,
+        message: `Security Alert: Student ID ${cleanId} is already registered to an active account.`
+      };
+    }
+
+    const officialRecord = officialStudents.find(s =>
+      alignStudentIdWithBatch(s.studentId, s.batch).toUpperCase() === cleanId
+    );
+    if (!officialRecord) {
+      return {
+        success: false,
+        message: `Official File Not Found: Student ID ${cleanId} was not found in the Admin official student file.`
+      };
+    }
+    if (officialRecord.status === 'REJECTED') {
+      return {
+        success: false,
+        message: `Registration Blocked: Student record ${cleanId} is marked REJECTED by Admin.`
+      };
+    }
+    if (officialRecord.isRegistered) {
+      return {
+        success: false,
+        message: `Student ID ${cleanId} is already marked registered in the Admin file.`
+      };
+    }
+
+    const recordIdYear = extractBatchYear(officialRecord.batch);
+    if (recordIdYear && idYear !== recordIdYear) {
+      return {
+        success: false,
+        flagReason: 'Record Batch Mismatch',
+        message: `Batch Mismatch: Admin file assigns ${officialRecord.batch}, so ID batch must be WCU/${recordIdYear}/****.`
+      };
+    }
+
+    const nameMatch =
+      officialRecord.fullName.trim().toLowerCase() === cleanName ||
+      (officialRecord.amharicName && officialRecord.amharicName.trim() === data.fullName.trim());
+    const collegeMatch = officialRecord.collegeName === data.collegeName;
+    const deptMatch = officialRecord.departmentName === data.departmentName;
+    const batchMatch = officialRecord.batch === data.batch;
+    const semMatch = officialRecord.semester === data.semester;
+
+    if (!(nameMatch && collegeMatch && deptMatch && batchMatch && semMatch)) {
+      const mismatches = [
+        !nameMatch ? '[Full Name]' : '',
+        !collegeMatch ? '[College]' : '',
+        !deptMatch ? '[Department]' : '',
+        !batchMatch ? '[Batch]' : '',
+        !semMatch ? '[Semester]' : ''
+      ].filter(Boolean).join(' ');
+      setOfficialStudents(prev => prev.map(s =>
+        s.id === officialRecord.id
+          ? { ...s, status: 'FLAGGED', notes: `Self-verification mismatch: ${mismatches}` }
+          : s
+      ));
+      return {
+        success: false,
+        flagReason: `Data Mismatch: ${mismatches}`,
+        message: `Self-Verification Failed: ${mismatches} do not match your Admin file record.`
+      };
+    }
+
+    return {
+      success: true,
+      matchedRecord: officialRecord,
+      message: `Admin File Verified: ${officialRecord.fullName} (${cleanId} • ${officialRecord.batch} • ${officialRecord.departmentName}).`
+    };
+  };
+
+  // Validate Student Official Record BEFORE sending Temporary Verification ID to their email
+  const validateStudentForEmailTempId = async (data: {
+    studentCategory?: StudentCategory;
+    studentId: string;
+    entranceId?: string;
+    nationalIdFan?: string;
+    fullName: string;
+    email: string;
+    collegeName: string;
+    departmentName: string;
+    batch: string;
+    semester: string;
+  }): Promise<TempIdDispatchResult> => {
+    const cleanEmail = data.email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { success: false, message: 'Please enter a valid Email Account to receive your Temporary ID.' };
+    }
+    if (allUsers.some(u => u.email.toLowerCase() === cleanEmail)) {
+      return { success: false, message: `Email ${cleanEmail} is already registered to another account.` };
+    }
+
+    const selfCheck = verifyStudentSelfAgainstAdminFile(data);
+    if (!selfCheck.success) {
+      return {
+        success: false,
+        flagReason: selfCheck.flagReason,
+        message: selfCheck.message
+      };
+    }
+
+    return await sendTemporaryIdToEmail(cleanEmail, data.fullName.trim(), 'STUDENT_REGISTER');
   };
 
   // Switch role instantly for smooth multi-role evaluation
@@ -325,6 +951,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     entranceId?: string;
     nationalIdFan?: string;
     fullName: string;
+    email?: string;
+    temporaryId?: string;
     phone?: string;
     collegeName: string;
     departmentName: string;
@@ -337,6 +965,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const category: StudentCategory = data.studentCategory || 'SENIOR';
     const cleanName = data.fullName.trim().toLowerCase();
     const studentAvatar = data.avatar || data.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150';
+
+    if (!isValidEthiopianMobilePhone(data.phone)) {
+      return {
+        success: false,
+        message: 'Phone number must strictly follow +251 9* *** **** or 9******** (exact 9 digits starting with 9).'
+      };
+    }
 
     // FRESHMAN or REMEDIAL FLOW: Verify Entrance ID + Full Name + 16-Digit National ID / FAN, then Auto-Generate WCU/batch/**** ID
     if (category === 'FRESHMAN' || category === 'REMEDIAL') {
@@ -411,8 +1046,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      // Generate official WCU/batch/**** ID strictly from the registration date year!
-      const batchYear = String(new Date().getFullYear());
+      if (officialRecord.nationalIdFan) {
+        const fileFan = officialRecord.nationalIdFan.replace(/\D/g, '');
+        if (fileFan && fileFan !== fanDigits) {
+          setOfficialStudents(prev => prev.map(s =>
+            s.id === officialRecord.id
+              ? { ...s, status: 'FLAGGED', notes: `${category} Entrance verification failed: 16-digit FAN mismatch` }
+              : s
+          ));
+          logAudit('ENTRANCE_REGISTRATION_FLAGGED', `${category} registration for ${cleanEntranceId} flagged due to FAN mismatch.`);
+          return {
+            success: false,
+            flagReason: 'National ID / FAN Mismatch',
+            message: 'Verification Denied: Entered 16-digit National ID / FAN does not match the Admin admission file.'
+          };
+        }
+      }
+
+      // Generate official WCU/batch/**** ID strictly equal to the student's normal batch year!
+      const batchYear = extractBatchYear(officialRecord.batch) || String(new Date().getFullYear());
       const idPattern = new RegExp(`^WCU/${batchYear}/(\\d{4})$`, 'i');
       let maxSeq = 0;
 
@@ -448,13 +1100,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: `user-stu-${Date.now()}`,
         name: officialRecord.fullName,
         amharicName: officialRecord.amharicName,
-        email: `${generatedStudentId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
+        email: (data.email && data.email.trim().toLowerCase()) || `${generatedStudentId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
         role: 'STUDENT',
         studentId: generatedStudentId,
         entranceId: cleanEntranceId,
         nationalIdFan: fanDigits,
         studentCategory: category,
         idCardGenerated: false,
+        temporaryId: data.temporaryId,
+        emailVerified: Boolean(data.email),
         collegeId: finalCollege,
         departmentName: finalDept,
         batch: finalBatch,
@@ -469,6 +1123,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAllUsers(prev => [...prev, newStudentUser]);
       setCurrentUser(newStudentUser);
 
+      syncPostgres('/api/users/register-student', 'POST', {
+        officialRecordId: officialRecord.id,
+        newStudentId: generatedStudentId,
+        nationalIdFan: fanDigits,
+        batch: finalBatch,
+        semester: finalSemester,
+        phone: data.phone?.trim(),
+        avatar: studentAvatar,
+        user: newStudentUser
+      });
+
       logAudit('NEW_STUDENT_AUTO_ID_REGISTERED', `${category} student ${officialRecord.fullName} (Entrance: ${cleanEntranceId}) verified and assigned ID ${generatedStudentId}.`);
 
       return {
@@ -479,67 +1144,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    // SENIOR STUDENT FLOW (Existing behavior)
-    const cleanId = data.studentId.trim().toUpperCase();
-
-    // 1. Check if student ID already registered
-    const existingUser = allUsers.find(u => u.studentId?.toUpperCase() === cleanId);
-    if (existingUser) {
-      return {
-        success: false,
-        message: 'Security Alert: This Student ID is already registered and has an active account. Multiple accounts per ID are prohibited.'
-      };
+    // SENIOR STUDENT FLOW (Self-verified against Admin Official File + WCU/batch/**** equals normal batch)
+    const selfVerification = verifyStudentSelfAgainstAdminFile(data);
+    if (!selfVerification.success || !selfVerification.matchedRecord) {
+      logAudit('SENIOR_REGISTRATION_FAILED', `Self-verification failed for ${data.studentId}: ${selfVerification.message}`);
+      return selfVerification;
     }
-
-    // 2. Locate in Official Registrar List
-    const officialRecord = officialStudents.find(
-      s => s.studentId.toUpperCase() === cleanId
-    );
-
-    if (!officialRecord) {
-      logAudit('REGISTRATION_FAILED_NO_RECORD', `Attempted registration for non-existent ID: ${cleanId}`);
-      return {
-        success: false,
-        message: 'Official Verification Failed: Student ID not found in Wachemo University official registrar records. Please contact your College Registrar or Super Admin.'
-      };
-    }
-
-    // 3. Compare submitted information against official record
-    const nameMatch = officialRecord.fullName.trim().toLowerCase() === cleanName;
-    const collegeMatch = officialRecord.collegeName === data.collegeName;
-    const departmentMatch = officialRecord.departmentName === data.departmentName;
-    const batchMatch = officialRecord.batch === data.batch;
-    const semesterMatch = officialRecord.semester === data.semester;
-
-    const allMatched = nameMatch && collegeMatch && departmentMatch && batchMatch && semesterMatch;
-
-    if (!allMatched) {
-      // Flag the record for Super Admin review
-      setOfficialStudents(prev => prev.map(s =>
-        s.id === officialRecord.id
-          ? { ...s, status: 'FLAGGED', notes: `Registration submitted with mismatched fields: ${!nameMatch ? '[Name Mismatch] ' : ''}${!collegeMatch ? '[College Mismatch] ' : ''}${!departmentMatch ? '[Dept Mismatch] ' : ''}` }
-          : s
-      ));
-
-      logAudit('REGISTRATION_FLAGGED', `Registration for ${cleanId} flagged due to data discrepancy.`);
-
-      return {
-        success: false,
-        flagReason: 'Data Mismatch: Some details do not match official university records. Your submission has been flagged for Super Admin manual review.',
-        message: 'Data Mismatch: The submitted details do not match the official student roster. The record has been flagged for Administrator review.'
-      };
-    }
+    const cleanId = alignStudentIdWithBatch(data.studentId, data.batch);
+    const officialRecord = selfVerification.matchedRecord;
 
     // 4. Exact Match: Verify and approve student account with their uploaded photo
     const newStudentUser: User = {
       id: `user-stu-${Date.now()}`,
       name: officialRecord.fullName,
       amharicName: officialRecord.amharicName,
-      email: `${cleanId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
+      email: (data.email && data.email.trim().toLowerCase()) || `${cleanId.toLowerCase().replace(/[^a-z0-9]/g, '')}@wachemo.edu.et`,
       role: 'STUDENT',
       studentId: officialRecord.studentId,
       studentCategory: 'SENIOR',
       idCardGenerated: false,
+      temporaryId: data.temporaryId,
+      emailVerified: Boolean(data.email),
       collegeId: officialRecord.collegeName,
       departmentName: officialRecord.departmentName,
       batch: officialRecord.batch,
@@ -560,6 +1185,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Add to system users
     setAllUsers(prev => [...prev, newStudentUser]);
     setCurrentUser(newStudentUser);
+
+    syncPostgres('/api/users/register-student', 'POST', {
+      officialRecordId: officialRecord.id,
+      newStudentId: officialRecord.studentId,
+      batch: data.batch,
+      semester: data.semester,
+      phone: data.phone?.trim(),
+      avatar: studentAvatar,
+      user: newStudentUser
+    });
 
     logAudit('STUDENT_VERIFIED_REGISTERED', `Student ${officialRecord.fullName} (${cleanId}) successfully verified against official list with uploaded profile photo.`);
 
@@ -594,6 +1229,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setCurrentUser(updatedUser);
     setAllUsers(prev => prev.map(u => u.id === currentUser.id ? updatedUser : u));
+    syncPostgres(`/api/staff/${currentUser.id}`, 'PATCH', {
+      idCardGenerated: true,
+      idCardGeneratedAt: timestamp,
+      idCardSerial: serial
+    });
     logAudit('STUDENT_ID_CARD_GENERATED_ONCE', `Issued one-time CR80 ID Card (${serial}) for ${currentUser.name} (${currentUser.studentId}).`);
 
     return {
@@ -642,8 +1282,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const seenBatchEntranceIds = new Set<string>();
       const seenBatchFans = new Set<string>();
 
-      const filtered = newRecords.filter(r => {
-        const sid = (r.studentId || '').trim().toUpperCase();
+      const filtered = newRecords
+        .map(r => ({
+          ...r,
+          studentId: alignStudentIdWithBatch(r.studentId, r.batch)
+        }))
+        .filter(r => {
+        const sid = alignStudentIdWithBatch(r.studentId || '', r.batch);
         const eid = (r.entranceId || '').trim().toUpperCase();
         const fan = (r.nationalIdFan || '').replace(/\D/g, '');
 
@@ -664,32 +1309,89 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return [...filtered, ...prev];
     });
+    syncPostgres('/api/students/bulk', 'POST', { records: newRecords });
     logAudit('OFFICIAL_ROSTER_BULK_IMPORT', `Super Admin imported ${newRecords.length} records into official student registry.`);
   };
 
   const addOfficialStudentSingle = (record: Omit<OfficialStudentRecord, 'id' | 'uploadedAt' | 'isRegistered'>) => {
+    const alignedId = alignStudentIdWithBatch(record.studentId, record.batch);
     const newRecord: OfficialStudentRecord = {
       ...record,
+      studentId: alignedId,
       id: `rec-${Date.now()}`,
       uploadedAt: new Date().toISOString().split('T')[0],
       isRegistered: false
     };
     setOfficialStudents(prev => [newRecord, ...prev]);
-    logAudit('OFFICIAL_STUDENT_ADDED_MANUAL', `Added official student: ${record.fullName} (${record.studentId})`);
+    syncPostgres('/api/students', 'POST', newRecord);
+    logAudit('OFFICIAL_STUDENT_ADDED_MANUAL', `Added official student: ${record.fullName} (${alignedId})`);
   };
 
   const updateOfficialStudentStatus = (id: string, status: OfficialStudentRecord['status']) => {
     setOfficialStudents(prev => prev.map(s => s.id === id ? { ...s, status } : s));
+    syncPostgres(`/api/students/${id}`, 'PATCH', { status });
     logAudit('STUDENT_STATUS_UPDATE', `Updated student record ${id} status to ${status}`);
   };
 
   const updateOfficialStudentRecord = (id: string, updated: Partial<OfficialStudentRecord>) => {
-    setOfficialStudents(prev => prev.map(s => s.id === id ? { ...s, ...updated } : s));
+    setOfficialStudents(prev => prev.map(s => {
+      if (s.id !== id) return s;
+      const mergedBatch = updated.batch ?? s.batch;
+      const mergedStudentId = alignStudentIdWithBatch(updated.studentId ?? s.studentId, mergedBatch);
+      return { ...s, ...updated, studentId: mergedStudentId };
+    }));
+    syncPostgres(`/api/students/${id}`, 'PATCH', updated);
     logAudit('STUDENT_RECORD_UPDATED', `Admin updated official student record: ${updated.fullName || id}`);
+  };
+
+  const alignAllStudentIdsToBatch = (): number => {
+    const fixedCount = officialStudents.filter(
+      s => s.studentId !== 'PENDING-ID' && alignStudentIdWithBatch(s.studentId, s.batch) !== s.studentId
+    ).length;
+
+    setOfficialStudents(prev => prev.map(s => {
+      const aligned = alignStudentIdWithBatch(s.studentId, s.batch);
+      if (aligned !== s.studentId) {
+        syncPostgres(`/api/students/${s.id}`, 'PATCH', { studentId: aligned });
+        return { ...s, studentId: aligned };
+      }
+      return s;
+    }));
+    setAllUsers(prev => prev.map(u => {
+      if (u.role !== 'STUDENT' || !u.studentId || !u.batch) return u;
+      const aligned = alignStudentIdWithBatch(u.studentId, u.batch);
+      if (aligned !== u.studentId) {
+        return { ...u, studentId: aligned };
+      }
+      return u;
+    }));
+    if (currentUser?.role === 'STUDENT' && currentUser.studentId && currentUser.batch) {
+      const alignedCurrent = alignStudentIdWithBatch(currentUser.studentId, currentUser.batch);
+      if (alignedCurrent !== currentUser.studentId) {
+        setCurrentUser({ ...currentUser, studentId: alignedCurrent });
+      }
+    }
+    setRooms(prev => prev.map(r => ({
+      ...r,
+      beds: r.beds.map(b =>
+        b.studentId && b.studentBatch
+          ? { ...b, studentId: alignStudentIdWithBatch(b.studentId, b.studentBatch) }
+          : b
+      )
+    })));
+    setApplications(prev => prev.map(a => ({
+      ...a,
+      studentId: alignStudentIdWithBatch(a.studentId, a.batch),
+      studentIdNumber: alignStudentIdWithBatch(a.studentIdNumber, a.batch)
+    })));
+    syncPostgres('/api/students/align-batch-ids', 'POST');
+    logAudit('ALIGN_ALL_BATCH_IDS', `Aligned student IDs (${fixedCount} roster updates) so WCU/<batch>/**** matches normal batch.`);
+    return fixedCount;
   };
 
   const deleteOfficialStudent = (id: string) => {
     setOfficialStudents(prev => prev.filter(s => s.id !== id));
+    syncPostgres(`/api/students/${id}`, 'DELETE');
     logAudit('STUDENT_RECORD_DELETED', `Deleted student record ${id} from official database.`);
   };
 
@@ -774,15 +1476,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true, message: `Department '${target.name}' deleted successfully.` };
   };
 
-  // Staff Management (Super Admin adds and controls all staff)
+  // Staff Management (Super Admin adds staff by email & dispatches Temporary ID strictly to Gmail inbox)
   const addStaffUser = (user: Omit<User, 'id' | 'status'>) => {
     const newUser: User = {
       ...user,
       id: `staff-${Date.now()}`,
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      emailVerified: false
     };
     setAllUsers(prev => [...prev, newUser]);
-    logAudit('STAFF_USER_CREATED', `Admin registered staff member: ${user.name} (${user.role})`);
+    syncPostgres('/api/staff', 'POST', newUser);
+    const dispatchPromise = sendTemporaryIdToEmail(user.email, user.name, 'STAFF_INVITE');
+    logAudit('STAFF_USER_CREATED', `Admin registered staff member: ${user.name} (${user.role}) • Temporary ID dispatched to ${user.email}.`);
+    return { user: newUser, dispatchPromise };
   };
 
   const updateStaffUser = (id: string, updated: Partial<User>) => {
@@ -790,6 +1496,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (currentUser?.id === id) {
       setCurrentUser(prev => prev ? { ...prev, ...updated } : prev);
     }
+    syncPostgres(`/api/staff/${id}`, 'PATCH', updated);
     logAudit('STAFF_USER_UPDATED', `Admin updated staff member details: ${updated.name || id}`);
   };
 
@@ -989,19 +1696,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
-  // Accommodation Application
+  // Accommodation Application (scores locally & persists/re-scores via Python RandomForest + PostgreSQL)
   const applyForAccommodation = (data: Omit<AccommodationApplication, 'id' | 'appliedDate' | 'status'>) => {
     const recommendation = findStepBasedAllocation(data, rooms, dormitories, departments, officialStudents);
+    const appId = `app-${Date.now()}`;
 
     const newApp: AccommodationApplication = {
       ...data,
-      id: `app-${Date.now()}`,
+      id: appId,
       appliedDate: new Date().toISOString().split('T')[0],
       status: 'AI_RECOMMENDED',
       aiRecommendation: recommendation
     };
 
     setApplications(prev => [newApp, ...prev]);
+
+    void fetch(`${BACKEND_API}/api/applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newApp),
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(payload => {
+        if (payload?.recommendation) {
+          const mlRec = payload.recommendation;
+          setApplications(prev =>
+            prev.map(a =>
+              a.id === appId
+                ? {
+                    ...a,
+                    aiRecommendation: {
+                      dormitoryId: mlRec.dormitoryId || recommendation.dormitoryId,
+                      dormitoryName: mlRec.dormitoryName || recommendation.dormitoryName,
+                      roomNumber: mlRec.roomNumber || recommendation.roomNumber,
+                      bedNumber: mlRec.bedNumber || recommendation.bedNumber,
+                      score: Math.round(mlRec.mlScore || recommendation.score),
+                      reason: mlRec.reason || recommendation.reason
+                    }
+                  }
+                : a
+            )
+          );
+        }
+      })
+      .catch(() => {});
+
     logAudit('ACCOMMODATION_APPLICATION_SUBMITTED', `Student ${data.studentName} (${data.studentIdNumber}) submitted dormitory application.`);
   };
 
@@ -1058,6 +1797,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return dorm;
     }));
 
+    syncPostgres(`/api/applications/${applicationId}/allocate`, 'POST', {
+      dormName,
+      roomNumber,
+      bedNumber,
+      studentIdNumber: targetApp?.studentIdNumber,
+      studentName: targetApp?.studentName,
+      department: targetApp?.department,
+      batch: targetApp?.batch
+    });
+
     logAudit('BED_ALLOCATED', `Bed ${bedNumber} in ${roomNumber} allocated to application ${applicationId}`);
   };
 
@@ -1102,6 +1851,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           room.occupiedCount = occupiedCount;
           room.status = occupiedCount >= room.capacity ? 'FULL' : 'AVAILABLE';
         }
+      }
+      const res = allocatedResults.get(app.id);
+      if (res) {
+        syncPostgres(`/api/applications/${app.id}/allocate`, 'POST', {
+          dormName: res.rec.dormitoryName,
+          roomNumber: res.rec.roomNumber,
+          bedNumber: res.rec.bedNumber,
+          studentIdNumber: app.studentIdNumber,
+          studentName: app.studentName,
+          department: app.department,
+          batch: app.batch
+        });
       }
     }
 
@@ -1153,6 +1914,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setComplaints(prev => [newComplaint, ...prev]);
+    syncPostgres('/api/complaints', 'POST', newComplaint);
     logAudit('MAINTENANCE_COMPLAINT_SUBMITTED', `Complaint ${newComplaint.ticketNumber} logged for room ${data.roomNumber}`);
     return newComplaint;
   };
@@ -1168,6 +1930,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         : c
     ));
+    syncPostgres(`/api/complaints/${id}`, 'PATCH', { status, repairNotes });
     logAudit('MAINTENANCE_STATUS_UPDATED', `Ticket ${id} status moved to ${status}`);
   };
 
@@ -1200,6 +1963,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         : c
     ));
+    syncPostgres(`/api/complaints/${id}`, 'PATCH', {
+      adminVerificationStatus: status,
+      adminAuditNotes: notes,
+      ...(status === 'DISCREPANCY_FLAGGED' ? { status: 'IN_PROGRESS' } : {})
+    });
     logAudit('MAINTENANCE_AUDITED', `Super Admin audited ticket ${id}: Status = ${status}. Notes: ${notes}`);
   };
 
@@ -1207,6 +1975,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addProperty = (prop: Omit<Property, 'id'>) => {
     const newProp: Property = { ...prop, id: `prop-${Date.now()}` };
     setProperties(prev => [newProp, ...prev]);
+    syncPostgres('/api/properties', 'POST', newProp);
     logAudit('PROPERTY_REGISTERED', `Registered new asset: ${prop.propertyCode} - ${prop.name}`);
   };
 
@@ -1221,6 +1990,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? { ...p, buildingName: newBuilding, roomNumber: newRoom }
         : p
     ));
+    syncPostgres(`/api/properties/${id}/transfer`, 'POST', { buildingName: newBuilding, roomNumber: newRoom });
     logAudit('PROPERTY_TRANSFERRED', `Transferred property ${id} to ${newBuilding} / ${newRoom}`);
   };
 
@@ -1233,7 +2003,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         logout,
         switchRole,
+        sendTemporaryIdToEmail,
+        verifyTemporaryIdCode,
+        verifyStudentLoginOtp,
+        validateStudentForEmailTempId,
+        verifyStaffTempIdAndActivate,
+        changeCredentialsByEmail,
         officialStudents,
+        verifyStudentSelfAgainstAdminFile,
+        alignAllStudentIdsToBatch,
         registerAndVerifyStudent,
         updateUserProfileAvatar,
         generateStudentIdCardOnce,

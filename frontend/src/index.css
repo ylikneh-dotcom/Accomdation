@@ -93,7 +93,26 @@
 
   .id-card-print-area {
     display: block !important;
-    padding: 8mm !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .id-card-print-grid {
+    display: block !important;
+  }
+
+  .cr80-page {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 4mm !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .cr80-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
   }
 
   .cr80-card {

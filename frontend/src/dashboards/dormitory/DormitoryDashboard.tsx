@@ -51,8 +51,8 @@ export const DormitoryDashboard: React.FC = () => {
   // Check-In / Check-Out Station
   const [searchStudentId, setSearchStudentId] = useState('');
   const [checkInLog, setCheckInLog] = useState<Array<{ id: string; student: string; action: 'CHECK_IN' | 'CHECK_OUT'; time: string; photo?: string }>>([
-    { id: '1', student: 'Abebe Kebede (WCU/2026/0001)', action: 'CHECK_IN', time: 'Today 08:30 AM', photo: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150' },
-    { id: '2', student: 'Samuel Alemu (WCU/2026/0002)', action: 'CHECK_IN', time: 'Today 09:15 AM' }
+    { id: '1', student: 'Abebe Kebede (WCU/2024/0001)', action: 'CHECK_IN', time: 'Today 08:30 AM', photo: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150' },
+    { id: '2', student: 'Samuel Alemu (WCU/2024/0020)', action: 'CHECK_IN', time: 'Today 09:15 AM' }
   ]);
   const [checkActionMsg, setCheckActionMsg] = useState('');
 
@@ -714,7 +714,7 @@ export const DormitoryDashboard: React.FC = () => {
               <div className="flex gap-3">
                 <input
                   type="text"
-                  placeholder="e.g. WCU/2026/0001"
+                  placeholder="e.g. WCU/2024/0001"
                   value={searchStudentId}
                   onChange={(e) => handleSearchIdChange(e.target.value)}
                   className="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:border-cyan-500"
@@ -1099,7 +1099,7 @@ export const DormitoryDashboard: React.FC = () => {
                       type="button"
                       onClick={() => {
                         handleDecodedQr(JSON.stringify({
-                          studentId: 'WCU/2026/0001',
+                          studentId: 'WCU/2024/0001',
                           fullName: 'Abebe Kebede Tadesse',
                           dormitory: 'Block 45 - Tewodros Hall (Men)',
                           room: 'B45-101',
@@ -1127,7 +1127,7 @@ export const DormitoryDashboard: React.FC = () => {
                       rows={3}
                       value={qrScanInput}
                       onChange={(e) => setQrScanInput(e.target.value)}
-                      placeholder='WCU/2026/0001 or {"studentId":"WCU/2026/0001","fullName":"Abebe Kebede"}'
+                      placeholder='WCU/2024/0001 or {"studentId":"WCU/2024/0001","fullName":"Abebe Kebede"}'
                       className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-xs focus:outline-none focus:border-cyan-500"
                     />
                   </div>

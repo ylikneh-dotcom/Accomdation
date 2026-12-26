@@ -3,6 +3,7 @@ import campusAssistantData from '../data/campusAssistant.json';
 export interface AssistantResponse {
   text: string;
   amharicText: string;
+  effectiveLanguage?: 'en' | 'am';
   action: 'REGISTER' | 'LOGIN' | null;
   matchedIntentId?: string;
   confidence?: number;
@@ -79,9 +80,11 @@ class AiAssistantService {
         if (res.ok) {
           const payload = await res.json();
           if (payload && payload.text && payload.poweredBy !== 'OFFLINE_FALLBACK') {
+            const hasEthiopic = /[\u1200-\u137F]/.test(query);
             return {
               text: payload.text,
               amharicText: payload.amharicText || payload.text,
+              effectiveLanguage: payload.effectiveLanguage || (hasEthiopic ? 'am' : language),
               action: payload.action ?? null,
               matchedIntentId: payload.intent,
               confidence: payload.confidence,
@@ -96,8 +99,10 @@ class AiAssistantService {
       }
     }
 
-    const fallback = this.getReply(query, language);
-    return { ...fallback, poweredBy: 'LOCAL_FALLBACK' };
+    const hasEthiopic = /[\u1200-\u137F]/.test(query);
+    const effectiveLanguage = hasEthiopic ? 'am' : language;
+    const fallback = this.getReply(query, effectiveLanguage);
+    return { ...fallback, effectiveLanguage, poweredBy: 'LOCAL_FALLBACK' };
   }
 
   /**
@@ -146,6 +151,21 @@ class AiAssistantService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 2500);
         const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) return await res.json();
+      } catch {
+        // Try next
+      }
+    }
+    return null;
+  }
+
+  public async retrainMlModels(): Promise<Record<string, unknown> | null> {
+    for (const url of [`${BACKEND_API}/api/ai/retrain`, `${DIRECT_PYTHON_ML_API}/api/ml/retrain`]) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(url, { method: 'POST', signal: controller.signal });
         clearTimeout(timer);
         if (res.ok) return await res.json();
       } catch {

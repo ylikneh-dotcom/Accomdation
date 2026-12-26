@@ -1,4 +1,4 @@
-"""FastAPI microservice exposing Wachemo University Python ML models."""
+"""FastAPI microservice exposing Wachemo University PostgreSQL-driven Python ML models."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from db import test_db_connection
 from ml_models import ml_suite
 
 app = FastAPI(
-    title="Wachemo University Python ML Service",
-    description="Scikit-Learn NLP Chatbot, RandomForest Room Compatibility Scorer, and Predictive Maintenance Engine",
-    version="1.0.0",
+    title="Wachemo University PostgreSQL Python ML Service",
+    description="Scikit-Learn NLP Chatbot, RandomForest Room Compatibility Scorer, and Predictive Maintenance Engine backed by PostgreSQL",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -35,7 +36,7 @@ class ChatRequest(BaseModel):
 
 class RecommendRoomRequest(BaseModel):
     student: Dict[str, Any] = Field(default_factory=dict)
-    rooms: List[Dict[str, Any]] = Field(default_factory=list)
+    rooms: Optional[List[Dict[str, Any]]] = None
 
 
 class ClassifyComplaintRequest(BaseModel):
@@ -44,16 +45,18 @@ class ClassifyComplaintRequest(BaseModel):
 
 
 class PredictMaintenanceRequest(BaseModel):
-    dormitories: List[Dict[str, Any]] = Field(default_factory=list)
-    complaints: List[Dict[str, Any]] = Field(default_factory=list)
+    dormitories: Optional[List[Dict[str, Any]]] = None
+    complaints: Optional[List[Dict[str, Any]]] = None
 
 
 @app.get("/api/ml/health")
 def ml_health() -> Dict[str, Any]:
+    db_info = test_db_connection()
     return {
         "status": "ONLINE",
-        "engine": "Python Scikit-Learn ML Engine",
+        "engine": "Python Scikit-Learn ML + PostgreSQL Engine",
         "pythonVersion": platform.python_version(),
+        "postgres": db_info,
         "modelsLoaded": True,
         "metrics": ml_suite.metrics,
     }
@@ -64,12 +67,23 @@ def ml_metrics() -> Dict[str, Any]:
     return ml_suite.metrics
 
 
+@app.post("/api/ml/retrain")
+def ml_retrain() -> Dict[str, Any]:
+    started = time.perf_counter()
+    metrics = ml_suite.train_from_database(save_bundle=True)
+    return {
+        "status": "RETRAINED",
+        "durationMs": round((time.perf_counter() - started) * 1000, 2),
+        "metrics": metrics,
+    }
+
+
 @app.post("/api/ml/chat")
 def ml_chat(req: ChatRequest) -> Dict[str, Any]:
     started = time.perf_counter()
     res = ml_suite.predict_chat(req.query, req.language, req.context)
     res["responseTimeMs"] = round((time.perf_counter() - started) * 1000, 2)
-    res["poweredBy"] = "PYTHON_ML"
+    res["poweredBy"] = "PYTHON_ML_POSTGRESQL"
     return res
 
 

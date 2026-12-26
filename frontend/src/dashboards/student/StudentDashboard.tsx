@@ -111,13 +111,12 @@ export const StudentDashboard: React.FC = () => {
   const [transferMsg, setTransferMsg] = useState('');
 
   // AI Chatbot State
-  const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: 'user' | 'ai'; text: string; confidence?: number; poweredBy?: 'PYTHON_ML' | 'LOCAL_FALLBACK'; time: string }>>([
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; sender: 'user' | 'ai'; text: string; amharicText?: string; displayLang?: 'en' | 'am'; confidence?: number; poweredBy?: 'PYTHON_ML' | 'LOCAL_FALLBACK'; time: string }>>([
     {
       id: 'msg-1',
       sender: 'ai',
-      text: language === 'am' 
-        ? 'ሰላም! እኔ የዋቸሞ ዩኒቨርሲቲ የተማሪዎች ማደሪያና መኖሪያ አይ-ረዳት ነኝ:: ስለ ዶርም ደንቦች፣ አልጋ ምደባ፣ የጥገና አገልግሎቶች እና የምግብ ሰዓት ማንኛውንም ጥያቄ መጠየቅ ይችላሉ::' 
-        : 'Hello! I am Wachemo University AI Accommodation Assistant. How can I assist you today regarding dorm allocation, room maintenance, curfew hours, or university property policies?',
+      text: 'Hello! I am Wachemo University AI Accommodation Assistant. How can I assist you today regarding dorm allocation, room maintenance, curfew hours, or university property policies?',
+      amharicText: 'ሰላም! እኔ የዋቸሞ ዩኒቨርሲቲ የተማሪዎች ማደሪያና መኖሪያ አይ-ረዳት ነኝ:: ስለ ዶርም ደንቦች፣ አልጋ ምደባ፣ የጥገና አገልግሎቶች እና የምግብ ሰዓት ማንኛውንም ጥያቄ መጠየቅ ይችላሉ::',
       time: 'Just now'
     }
   ]);
@@ -157,7 +156,7 @@ export const StudentDashboard: React.FC = () => {
     applyForAccommodation({
       studentId: currentUser.id,
       studentName: currentUser.name,
-      studentIdNumber: currentUser.studentId || 'WCU/2026/0001',
+      studentIdNumber: currentUser.studentId || 'WCU/2024/0001',
       gender: matchedStudent?.gender || 'MALE',
       college: currentUser.collegeId || matchedStudent?.collegeName || 'College of Engineering and Technology',
       department: currentUser.departmentName || matchedStudent?.departmentName || 'Software Engineering',
@@ -181,7 +180,7 @@ export const StudentDashboard: React.FC = () => {
     if (!currentUser || !complaintDesc.trim()) return;
 
     submitComplaint({
-      studentId: currentUser.studentId || 'WCU/2026/0001',
+      studentId: currentUser.studentId || 'WCU/2024/0001',
       studentName: currentUser.name,
       studentPhone: currentUser.phone || '+251 922 123456',
       dormitoryName: myApplication?.allocatedDorm || 'Block 45 - Tewodros Hall (Men)',
@@ -233,18 +232,30 @@ export const StudentDashboard: React.FC = () => {
     setIsAiTyping(true);
 
     const res = await aiAssistantService.queryMlAssistant(userText, language, {
+      studentId: currentUser?.studentId,
       allocatedDorm: myApplication?.allocatedDorm,
       allocatedRoom: myRoom?.roomNumber,
-      allocatedBed: myBed?.bedNumber
+      allocatedBed: myBed?.bedNumber,
+      liveData: {
+        students: officialStudents,
+        colleges,
+        departments,
+        dormitories,
+        rooms,
+        applications,
+        complaints
+      }
     });
-    const reply = language === 'am' ? res.amharicText : res.text;
+    const msgLang = res.effectiveLanguage || language;
 
     setChatMessages(prev => [
       ...prev,
       {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: reply,
+        text: res.text,
+        amharicText: res.amharicText,
+        displayLang: msgLang,
         confidence: res.confidence,
         poweredBy: res.poweredBy,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -368,7 +379,7 @@ export const StudentDashboard: React.FC = () => {
                   {getStudentName(language, currentUser?.name || '', officialStudents)}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-500/40">
-                  {currentUser?.studentId || 'WCU/2026/0001'}
+                  {currentUser?.studentId || 'WCU/2024/0001'}
                 </span>
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex flex-wrap items-center gap-2">
@@ -563,7 +574,7 @@ export const StudentDashboard: React.FC = () => {
                 <img
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
                     JSON.stringify({
-                      studentId: currentUser?.studentId || 'WCU/2026/0001',
+                      studentId: currentUser?.studentId || 'WCU/2024/0001',
                       fullName: currentUser?.name || 'Abebe Kebede Tadesse',
                       dormitory: myApplication?.allocatedDorm || 'Block 45 - Tewodros Hall (Men)',
                       room: myApplication?.allocatedRoom || 'B45-101',
@@ -586,7 +597,7 @@ export const StudentDashboard: React.FC = () => {
                   {language === 'am' ? 'ዲጂታል የዶርም መግቢያ ፈቃድ (QR Code)' : 'Official Digital Dorm Gate Pass'}
                 </div>
                 <div className="text-xs font-mono font-bold text-cyan-700 dark:text-cyan-400 mt-0.5">
-                  ID: {currentUser?.studentId || 'WCU/2026/0001'}
+                  ID: {currentUser?.studentId || 'WCU/2024/0001'}
                 </div>
               </div>
 
@@ -652,7 +663,7 @@ export const StudentDashboard: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  value={currentUser?.studentId || 'WCU/2026/0001'}
+                  value={currentUser?.studentId || 'WCU/2024/0001'}
                   disabled
                   className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400 font-mono"
                 />
@@ -1054,7 +1065,9 @@ export const StudentDashboard: React.FC = () => {
                     ? 'bg-cyan-600 text-white font-medium rounded-br-none shadow-sm'
                     : 'bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-200 rounded-bl-none border border-slate-200 dark:border-slate-700/80 shadow-sm'
                 }`}>
-                  <p className="leading-relaxed">{msg.text}</p>
+                  <p className="leading-relaxed whitespace-pre-line">
+                    {msg.sender === 'ai' && (msg.displayLang || language) === 'am' && msg.amharicText ? msg.amharicText : msg.text}
+                  </p>
                   <div className={`text-[9px] mt-1 flex items-center justify-between gap-2 ${msg.sender === 'user' ? 'text-white/70 justify-end' : 'text-slate-400'}`}>
                     <span>{msg.time}</span>
                     {msg.sender === 'ai' && msg.poweredBy === 'PYTHON_ML' && (
