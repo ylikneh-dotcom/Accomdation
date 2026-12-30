@@ -111,7 +111,7 @@ export const PropertyDashboard: React.FC = () => {
       return;
     }
 
-    const code = `WU-PROP-2024-${String(properties.length + 1).padStart(3, '0')}`;
+    const code = `WCU-PROP-2024-${String(properties.length + 1).padStart(3, '0')}`;
     addProperty({
       propertyCode: code,
       name,

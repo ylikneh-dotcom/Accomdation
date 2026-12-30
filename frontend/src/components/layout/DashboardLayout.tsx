@@ -80,7 +80,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   taskLists,
   bannerImage = '/assets/images/dormitory_blocks.jpg'
 }) => {
-  const { currentUser, role, logout, officialStudents, properties } = useAuth();
+  const { currentUser, role, logout, officialStudents, properties, notifications, markNotificationRead, markAllNotificationsRead, serverOnline } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
 
@@ -95,6 +95,17 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAiModal, setShowAiModal] = useState(false);
   const [showEmailSecurityModal, setShowEmailSecurityModal] = useState(false);
+
+  // Live real-time notifications filtered strictly for current user & role (zero fake samples!)
+  const myNotifications = notifications.filter((n) => {
+    if (!currentUser || !role) return false;
+    const roleMatch = n.targetRoles.includes(role);
+    const userMatch = !n.targetUserIds || n.targetUserIds.length === 0 || n.targetUserIds.includes(currentUser.id);
+    return roleMatch && userMatch;
+  });
+  const unreadCount = currentUser
+    ? myNotifications.filter((n) => !n.readBy.includes(currentUser.id)).length
+    : 0;
 
   // Live filtered search results
   const searchResults = searchQuery.trim()
@@ -273,64 +284,115 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               <span className="hidden md:inline">{language === 'am' ? 'ኤአይ ረዳት' : 'Ask AI'}</span>
             </button>
 
-            {/* Notification Bell */}
+            {/* Notification Bell — Real-Time Live Feed */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="p-1.5 sm:p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60 relative cursor-pointer transition-colors"
-                title={language === 'am' ? 'ማሳወቂያዎች' : 'Notifications'}
+                title={language === 'am' ? 'ቀጥታ ማሳወቂያዎች' : 'Live Notifications'}
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center border-2 border-white dark:border-[#071129]">
-                  3
-                </span>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center border-2 border-white dark:border-[#071129] animate-pulse">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </button>
 
               {/* Notifications Dropdown */}
               {showNotifications && (
-                <div className="fixed sm:absolute right-3 left-3 sm:left-auto sm:right-0 top-16 sm:top-full sm:mt-2 sm:w-80 bg-white dark:bg-slate-900 border border-blue-200 dark:border-cyan-500/40 rounded-2xl shadow-2xl p-3 z-50 space-y-2 animate-in zoom-in-95">
+                <div className="fixed sm:absolute right-3 left-3 sm:left-auto sm:right-0 top-16 sm:top-full sm:mt-2 sm:w-96 bg-white dark:bg-slate-900 border border-sky-200 dark:border-cyan-500/40 rounded-2xl shadow-2xl p-3 z-50 space-y-2 animate-in zoom-in-95">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                    <span className="text-xs font-black text-slate-900 dark:text-white">
-                      {language === 'am' ? 'የሲስተም ማሳወቂያዎች (3 አዲስ)' : 'Notifications (3 New)'}
-                    </span>
-                    <button
-                      onClick={() => setShowNotifications(false)}
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-black text-slate-900 dark:text-white">
+                        {language === 'am' ? `ቀጥታ ማሳወቂያዎች (${unreadCount} አዲስ)` : `Live Notifications (${unreadCount} New)`}
+                      </span>
+                      <span
+                        className={`w-2 h-2 rounded-full ${serverOnline ? 'bg-emerald-500' : 'bg-amber-400'}`}
+                        title={serverOnline ? 'Real-time connected' : 'Reconnecting...'}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-[10px] font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                        >
+                          {language === 'am' ? 'ሁሉንም አንብብ' : 'Mark all read'}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setShowNotifications(false)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="space-y-1.5 text-xs">
-                    <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/30 flex items-start space-x-2">
-                      <CheckCircle className="w-4 h-4 text-blue-500 dark:text-cyan-400 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">
-                          {language === 'am' ? 'የአካዳሚክ ዓመት 2019 (2026/27) ተማሪዎች ዝርዝር ተጭኗል' : 'Academic Year 2026/27 (Batch 2026) admissions uploaded'}
-                        </p>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">10 mins ago • Registrar</span>
+                  <div className="space-y-1.5 text-xs max-h-80 overflow-y-auto pr-0.5">
+                    {myNotifications.length === 0 ? (
+                      <div className="py-6 text-center text-slate-400 text-[11px]">
+                        {language === 'am' ? 'እስካሁን ምንም አዲስ ማሳወቂያ የለም::' : 'No notifications yet. Live updates will appear here in real time.'}
                       </div>
-                    </div>
-
-                    <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 flex items-start space-x-2">
-                      <Info className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">
-                          {language === 'am' ? 'የአይ-ምደባ ሞተር 75% ማደሪያ አጠናቋል' : 'AI Placement: 75% occupancy reached'}
-                        </p>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">30 mins ago • Placement Engine</span>
-                      </div>
-                    </div>
-
-                    <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 flex items-start space-x-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-bold text-slate-900 dark:text-white">
-                          {language === 'am' ? '1 የጥገና ቅሬታ አስቸኳይ ክትትል ይሻል' : 'Urgent maintenance ticket reported'}
-                        </p>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400">1 hour ago • Block 45</span>
-                      </div>
-                    </div>
+                    ) : (
+                      myNotifications.slice(0, 25).map((n) => {
+                        const isUnread = currentUser ? !n.readBy.includes(currentUser.id) : false;
+                        const styleClass =
+                          n.type === 'URGENT'
+                            ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-500/40'
+                            : n.type === 'WARNING'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-500/30'
+                              : n.type === 'SUCCESS'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-500/30'
+                                : 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-500/30';
+                        const IconComp =
+                          n.type === 'URGENT' || n.type === 'WARNING'
+                            ? AlertTriangle
+                            : n.type === 'SUCCESS'
+                              ? CheckCircle
+                              : Info;
+                        const iconColor =
+                          n.type === 'URGENT'
+                            ? 'text-red-500'
+                            : n.type === 'WARNING'
+                              ? 'text-amber-500'
+                              : n.type === 'SUCCESS'
+                                ? 'text-emerald-500'
+                                : 'text-sky-500';
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              markNotificationRead(n.id);
+                              if (n.relatedTab && taskLists.some((t) => t.id === n.relatedTab)) {
+                                onTabChange(n.relatedTab);
+                                setShowNotifications(false);
+                              }
+                            }}
+                            className={`w-full text-left p-2.5 rounded-xl border flex items-start space-x-2 cursor-pointer transition hover:brightness-95 ${styleClass} ${isUnread ? 'ring-1 ring-sky-400/70' : 'opacity-75'}`}
+                          >
+                            <IconComp className={`w-4 h-4 shrink-0 mt-0.5 ${iconColor}`} />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1">
+                                <p className="font-bold text-slate-900 dark:text-white truncate">
+                                  {language === 'am' && n.amharicTitle ? n.amharicTitle : n.title}
+                                </p>
+                                {isUnread && <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />}
+                              </div>
+                              <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-0.5 break-words">
+                                {language === 'am' && n.amharicMessage ? n.amharicMessage : n.message}
+                              </p>
+                              <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-1">
+                                {new Date(n.createdAt).toLocaleString()} • {n.category}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}

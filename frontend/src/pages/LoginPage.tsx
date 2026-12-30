@@ -27,7 +27,7 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegister }) => {
-  const { login, verifyStaffTempIdAndActivate, verifyStudentLoginOtp, sendTemporaryIdToEmail } = useAuth();
+  const { loginWithServerCheck, verifyStaffTempIdAndActivate, verifyUserLoginOtp, sendTemporaryIdToEmail } = useAuth();
   const { language } = useLanguage();
   const { theme } = useTheme();
 
@@ -38,7 +38,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showEmailSecurityModal, setShowEmailSecurityModal] = useState(false);
 
-  // Student Every-Login 6-Digit Email Verification State
+  // Multi-account role picker when multiple staff/admin accounts share ylikneh@gmail.com
+  const [accountChoices, setAccountChoices] = useState<User[]>([]);
+
+  // Student / Staff / Admin Every-Login 6-Digit Email Verification State
   const [pendingStudentUser, setPendingStudentUser] = useState<User | null>(null);
   const [studentOtpCode, setStudentOtpCode] = useState('');
   const [studentOtpError, setStudentOtpError] = useState('');
@@ -55,21 +58,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
   const [staffVerifyNotice, setStaffVerifyNotice] = useState('');
   const [isSendingStaffTempId, setIsSendingStaffTempId] = useState(false);
 
-  const dispatchStudentLoginOtp = async (student: User) => {
+  const dispatchStudentLoginOtp = async (user: User) => {
     setIsSendingStudentOtp(true);
     setStudentOtpError('');
+    const purpose = user.role === 'STUDENT' ? 'STUDENT_LOGIN' : 'STAFF_LOGIN';
+    const targetVerifyEmail = user.verificationEmail || user.email;
     setStudentOtpNotice(
       language === 'am'
-        ? `ባለ 6 አሃዝ የማረጋገጫ ኮድ ወደ ${student.email} በመላክ ላይ...`
-        : `Sending 6-digit verification code to ${student.email}...`
+        ? `ባለ 6 አሃዝ የማረጋገጫ ኮድ ወደ ${targetVerifyEmail} በመላክ ላይ...`
+        : `Sending 6-digit verification code to ${targetVerifyEmail}...`
     );
     try {
-      const res = await sendTemporaryIdToEmail(student.email, student.name, 'STUDENT_LOGIN');
+      const res = await sendTemporaryIdToEmail(targetVerifyEmail, user.name, purpose);
       if (res.success) {
         setStudentOtpNotice(
           language === 'am'
-            ? `ባለ 6 አሃዝ የማረጋገጫ ኮድ ወደ ${student.email} ተልኳል:: Gmail ኢንቦክስዎን (እና Spam) በመክፈት ኮዱን ከታች ያስገቡ::`
-            : `A 6-digit verification code has been sent to ${student.email}. Check your Gmail inbox (and Spam folder) and enter it below.`
+            ? `ባለ 6 አሃዝ የማረጋገጫ ኮድ ወደ ${targetVerifyEmail} ተልኳል:: Gmail ኢንቦክስዎን (እና Spam) በመክፈት ኮዱን ከታች ያስገቡ::`
+            : `A 6-digit verification code has been sent to ${targetVerifyEmail}. Check your Gmail inbox (and Spam folder) and enter it below.`
         );
       } else {
         setStudentOtpNotice('');
@@ -80,7 +85,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
 
@@ -94,9 +99,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
       return;
     }
 
-    const result = login(identifier, password);
+    const result = await loginWithServerCheck(identifier, password);
     if (!result.success) {
-      if (result.requiresLoginEmailOtp && result.pendingUser) {
+      if (result.requiresAccountChoice && result.matchingAccounts && result.matchingAccounts.length > 0) {
+        setPendingStaffUser(null);
+        setPendingStudentUser(null);
+        setAccountChoices(result.matchingAccounts);
+        setLoginError('');
+      } else if (result.requiresLoginEmailOtp && result.pendingUser) {
+        setAccountChoices([]);
         setPendingStaffUser(null);
         setPendingStudentUser(result.pendingUser);
         setStudentOtpCode('');
@@ -104,6 +115,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
         setLoginError('');
         void dispatchStudentLoginOtp(result.pendingUser);
       } else if (result.requiresTempIdVerification && result.pendingUser) {
+        setAccountChoices([]);
         setPendingStudentUser(null);
         setPendingStaffUser(result.pendingUser);
         setNewStaffEmail(result.pendingUser.email || '');
@@ -113,6 +125,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
         setStaffVerifyNotice(result.message || '');
         setLoginError('');
       } else {
+        setAccountChoices([]);
         setLoginError(result.message || (language === 'am' ? 'የተሳሳተ መረጃ ገብቷል::' : 'Invalid credentials.'));
       }
     }
@@ -133,9 +146,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
     }
     setIsVerifyingStudentOtp(true);
     try {
-      const res = await verifyStudentLoginOtp({
+      const res = await verifyUserLoginOtp({
         userId: pendingStudentUser.id,
         code: digitsOnly,
+        pendingUser: pendingStudentUser,
       });
       if (!res.success) {
         setStudentOtpError(res.message);
@@ -192,7 +206,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
     setStaffVerifyError('');
     try {
       const res = await sendTemporaryIdToEmail(
-        pendingStaffUser.email,
+        pendingStaffUser.verificationEmail || pendingStaffUser.email,
         pendingStaffUser.name,
         'STAFF_INVITE'
       );
@@ -323,6 +337,48 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
             </button>
           </form>
 
+          {/* Role/Account Picker when multiple staff/admin accounts share ylikneh@gmail.com */}
+          {accountChoices.length > 0 && (
+            <div className="mt-5 p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/70 border border-sky-300 dark:border-sky-700 space-y-2.5 animate-in fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-sky-900 dark:text-sky-100">
+                  {language === 'am'
+                    ? 'የሚገቡበትን የስራ ድርሻ (Role) ይምረጡ — ኮድ ወደ ylikneh@gmail.com ይላካል'
+                    : 'Choose Account Role — 6-digit code will be sent to ylikneh@gmail.com'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAccountChoices([])}
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                {accountChoices.map(acc => (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => {
+                      setAccountChoices([]);
+                      setPendingStudentUser(acc);
+                      setStudentOtpCode('');
+                      setStudentOtpError('');
+                      void dispatchStudentLoginOtp(acc);
+                    }}
+                    className="w-full text-left p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-slate-700 hover:border-sky-500 transition flex items-center justify-between cursor-pointer"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">{acc.name}</div>
+                      <div className="text-[10px] font-mono text-sky-700 dark:text-sky-400">{acc.role} • {acc.studentId || acc.email}</div>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-sky-600 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Student Every-Login 6-Digit Email Verification Panel */}
           {pendingStudentUser && (
             <div className="mt-5 p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/70 border-2 border-sky-400 dark:border-sky-600 space-y-3 animate-in fade-in">
@@ -330,9 +386,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
                 <div className="flex items-center gap-2 text-sky-900 dark:text-sky-200 font-bold text-xs">
                   <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
                   <span>
-                    {language === 'am'
-                      ? 'የተማሪ መግቢያ ባለ 6 አሃዝ የኢሜይል ማረጋገጫ'
-                      : 'Student 6-Digit Email Login Verification'}
+                    {pendingStudentUser.role === 'STUDENT'
+                      ? (language === 'am' ? 'የተማሪ መግቢያ ባለ 6 አሃዝ የኢሜይል ማረጋገጫ' : 'Student 6-Digit Email Login Verification')
+                      : (language === 'am' ? 'የሰራተኛ / አስተዳዳሪ ባለ 6 አሃዝ የኢሜይል ማረጋገጫ' : 'Staff / Admin 6-Digit Email Login Verification')}
                   </span>
                 </div>
                 <button
@@ -555,6 +611,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, onGoToRegist
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {language === 'am' ? 'የሁሉም ተጠቃሚዎች የጋራ የይለፍ ቃል፡ ' : 'Default password for all roles: '}{' '}
               <code className="text-cyan-600 dark:text-cyan-400 font-mono font-bold">password123</code>
+              <span className="block text-[11px] text-sky-700 dark:text-sky-400 mt-1">
+                {language === 'am'
+                  ? 'የሰራተኞችና አስተዳዳሪ የማረጋገጫ ኮድ (OTP) ወደ ylikneh@gmail.com ይላካል::'
+                  : 'Verification OTP codes for Staff & Admin are sent to ylikneh@gmail.com.'}
+              </span>
             </p>
 
             <div className="space-y-2 text-xs max-h-72 overflow-y-auto">

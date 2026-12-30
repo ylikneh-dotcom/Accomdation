@@ -36,8 +36,7 @@ export interface MlMaintenancePrediction {
   recommendationAm: string;
 }
 
-const BACKEND_API = 'http://localhost:5000';
-const DIRECT_PYTHON_ML_API = 'http://127.0.0.1:8000';
+const BACKEND_API = (import.meta as any).env?.VITE_API_URL || '';
 
 /**
  * Hybrid Campus AI Service:
@@ -63,7 +62,7 @@ class AiAssistantService {
     language: 'en' | 'am' = 'en',
     context?: Record<string, unknown>
   ): Promise<AssistantResponse> {
-    const endpoints = [`${BACKEND_API}/api/ai/chat`, `${DIRECT_PYTHON_ML_API}/api/ml/chat`];
+    const endpoints = [`${BACKEND_API}/api/ai/chat`];
 
     for (const url of endpoints) {
       try {
@@ -113,8 +112,7 @@ class AiAssistantService {
     complaints: unknown[]
   ): Promise<{ predictions: MlMaintenancePrediction[]; model: string; poweredBy: 'PYTHON_ML' } | null> {
     const endpoints = [
-      `${BACKEND_API}/api/ai/predict-maintenance`,
-      `${DIRECT_PYTHON_ML_API}/api/ml/predict-maintenance`
+      `${BACKEND_API}/api/ai/predict-maintenance`
     ];
 
     for (const url of endpoints) {
@@ -146,7 +144,7 @@ class AiAssistantService {
   }
 
   public async fetchMlHealth(): Promise<Record<string, unknown> | null> {
-    for (const url of [`${BACKEND_API}/api/ai/health`, `${DIRECT_PYTHON_ML_API}/api/ml/health`]) {
+    for (const url of [`${BACKEND_API}/api/ai/health`]) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 2500);
@@ -161,7 +159,7 @@ class AiAssistantService {
   }
 
   public async retrainMlModels(): Promise<Record<string, unknown> | null> {
-    for (const url of [`${BACKEND_API}/api/ai/retrain`, `${DIRECT_PYTHON_ML_API}/api/ml/retrain`]) {
+    for (const url of [`${BACKEND_API}/api/ai/retrain`]) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 6000);

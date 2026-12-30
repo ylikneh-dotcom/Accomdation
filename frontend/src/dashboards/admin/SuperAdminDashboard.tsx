@@ -93,7 +93,9 @@ export const SuperAdminDashboard: React.FC = () => {
     deleteDormitory,
     adminAuditComplaint,
     addStaffUser,
-    updateStaffUser
+    updateStaffUser,
+    emailChangeRequests,
+    reviewEmailChangeRequest
   } = useAuth();
   const { language, t } = useLanguage();
   const { theme } = useTheme();
@@ -225,7 +227,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   React.useEffect(() => {
     if (activeTab !== 'settings') return;
-    void fetch('http://localhost:5000/api/mail/config')
+    void fetch('/api/mail/config')
       .then(r => (r.ok ? r.json() : null))
       .then(cfg => {
         if (!cfg) return;
@@ -236,7 +238,7 @@ export const SuperAdminDashboard: React.FC = () => {
         if (cfg.from) setSmtpFrom(cfg.from);
       })
       .catch(() => {});
-    void fetch('http://localhost:5000/api/mail/outbox')
+    void fetch('/api/mail/outbox')
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (Array.isArray(d?.outbox)) setMailOutbox(d.outbox);
@@ -2416,6 +2418,64 @@ export const SuperAdminDashboard: React.FC = () => {
             </button>
           </div>
 
+          {/* Pending Staff Email Change Approval Queue (Admin Verification Required) */}
+          {emailChangeRequests && emailChangeRequests.filter(r => r.status === 'PENDING').length > 0 && (
+            <div className="rounded-2xl border-2 border-amber-300 dark:border-amber-600/60 bg-amber-50/70 dark:bg-amber-950/30 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-black text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  <span>
+                    {language === 'am'
+                      ? 'የሰራተኞች የኢሜይል ለውጥ ማረጋገጫ ጥያቄዎች'
+                      : 'Pending Staff Email Change Approvals'}
+                  </span>
+                </h4>
+                <span className="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold">
+                  {emailChangeRequests.filter(r => r.status === 'PENDING').length} PENDING
+                </span>
+              </div>
+              <div className="space-y-2">
+                {emailChangeRequests.filter(r => r.status === 'PENDING').map(reqItem => (
+                  <div key={reqItem.id} className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-900 dark:text-white">
+                        {reqItem.userName} <span className="text-[10px] font-mono text-sky-600 dark:text-sky-400">({reqItem.userRole})</span>
+                      </p>
+                      <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                        <span className="line-through text-slate-400">{reqItem.currentEmail}</span>
+                        {' → '}
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">{reqItem.requestedEmail}</span>
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">{new Date(reqItem.requestedAt).toLocaleString()}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await reviewEmailChangeRequest(reqItem.id, 'APPROVE', 'Verified and approved by Super Admin');
+                          showToast(res.message);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                      >
+                        {language === 'am' ? '✓ አጽድቅና አረጋግጥ' : '✓ Approve & Verify'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await reviewEmailChangeRequest(reqItem.id, 'REJECT', 'Rejected by Super Admin');
+                          showToast(res.message);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
+                      >
+                        {language === 'am' ? '✕ ውድቅ አድርግ' : '✕ Reject'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* ROLE CATEGORY SECTIONS WITH VISIBILITY OF RESPONSIBILITIES */}
           {([
             {
@@ -2847,6 +2907,28 @@ export const SuperAdminDashboard: React.FC = () => {
                           </p>
                         </div>
 
+                        {ticket.dormStaffAcknowledged && (
+                          <div className="mt-2 p-2 bg-sky-50 dark:bg-sky-950/40 rounded-lg border border-sky-200 dark:border-sky-800/40 text-[11px] text-sky-800 dark:text-sky-200">
+                            <strong>{language === 'am' ? 'የዶርም ኃላፊ:' : 'Dorm Staff:'}</strong> {ticket.dormStaffName || 'Proctor'} {ticket.dormStaffNote ? `— ${ticket.dormStaffNote}` : '✓ Acknowledged'}
+                          </div>
+                        )}
+
+                        {ticket.studentVerificationStatus && (
+                          <div className={`mt-2 p-2 rounded-lg border text-[11px] font-bold ${
+                            ticket.studentVerificationStatus === 'VERIFIED'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                              : ticket.studentVerificationStatus === 'REOPENED'
+                                ? 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-700 text-red-700 dark:text-red-300'
+                                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}>
+                            {ticket.studentVerificationStatus === 'VERIFIED'
+                              ? (language === 'am' ? '✓ ተማሪው ጥገናውን አረጋግጧል' : '✓ Verified by Student')
+                              : ticket.studentVerificationStatus === 'REOPENED'
+                                ? (language === 'am' ? `↻ ተማሪው መልሶታል: ${ticket.studentVerificationNote || ''}` : `↻ Reopened by Student: ${ticket.studentVerificationNote || ''}`)
+                                : (language === 'am' ? '⏳ የተማሪ ማረጋገጫ በመጠባበቅ ላይ' : '⏳ Pending Student Verification')}
+                          </div>
+                        )}
+
                         {ticket.adminAuditNotes && (
                           <div className="mt-2 p-2 bg-white dark:bg-slate-900 rounded-lg border border-red-200 dark:border-red-900 text-[11px] text-red-700 dark:text-red-300">
                             <strong>{language === 'am' ? 'የአስተዳዳሪ አስተያየት:' : 'Admin Note:'}</strong> {ticket.adminAuditNotes}
@@ -3125,7 +3207,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   setSmtpBusy(true);
                   setSmtpStatusMsg(null);
                   try {
-                    const res = await fetch('http://localhost:5000/api/mail/config', {
+                    const res = await fetch('/api/mail/config', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -3169,7 +3251,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   setSmtpStatusMsg(null);
                   try {
                     const target = smtpTestEmail.trim() || smtpUser.trim();
-                    const res = await fetch('http://localhost:5000/api/mail/test', {
+                    const res = await fetch('/api/mail/test', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ to: target }),
@@ -3179,7 +3261,7 @@ export const SuperAdminDashboard: React.FC = () => {
                       type: res.ok && data.success ? 'success' : 'error',
                       text: data.message || data.error || 'Failed to send test email.',
                     });
-                    const outRes = await fetch('http://localhost:5000/api/mail/outbox');
+                    const outRes = await fetch('/api/mail/outbox');
                     if (outRes.ok) {
                       const outData = await outRes.json();
                       if (Array.isArray(outData.outbox)) setMailOutbox(outData.outbox);

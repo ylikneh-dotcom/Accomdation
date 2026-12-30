@@ -82,6 +82,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       {
         id: 'user-admin',
         email: 'admin@wachemo.edu.et',
+        verificationEmail: 'ylikneh@gmail.com',
         passwordHash: 'password123',
         role: 'SUPER_ADMIN',
         fullName: 'Dr. Habtamu Belay',
@@ -93,7 +94,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       },
       {
         id: 'user-student',
-        email: 'abebe.wu@wachemo.edu.et',
+        email: 'abebe.wcu@wachemo.edu.et',
         passwordHash: 'password123',
         role: 'STUDENT',
         fullName: 'Abebe Kebede Tadesse',
@@ -112,6 +113,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       {
         id: 'user-dorm-mgr',
         email: 'dorm.mgr@wachemo.edu.et',
+        verificationEmail: 'ylikneh@gmail.com',
         passwordHash: 'password123',
         role: 'DORMITORY_MANAGER',
         fullName: 'Proctor Tariku Mengistu',
@@ -126,6 +128,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       {
         id: 'user-accom-off',
         email: 'accommodation@wachemo.edu.et',
+        verificationEmail: 'ylikneh@gmail.com',
         passwordHash: 'password123',
         role: 'ACCOMMODATION_OFFICER',
         fullName: 'W/ro Genet Assefa',
@@ -139,6 +142,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       {
         id: 'user-prop-mgr',
         email: 'property@wachemo.edu.et',
+        verificationEmail: 'ylikneh@gmail.com',
         passwordHash: 'password123',
         role: 'PROPERTY_MANAGER',
         fullName: 'Ato Solomon Tesfaye',
@@ -152,6 +156,7 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
       {
         id: 'user-maint-staff',
         email: 'maintenance@wachemo.edu.et',
+        verificationEmail: 'ylikneh@gmail.com',
         passwordHash: 'password123',
         role: 'MAINTENANCE_STAFF',
         fullName: 'Engineer Dawit Girma',
@@ -359,12 +364,12 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
   // 8. Properties with Images
   await prisma.property.createMany({
     data: [
-      { id: 'prop-1', propertyCode: 'WU-PROP-2024-001', name: 'Heavy Duty Steel Double Bunk Bed Frame', category: 'DORM_BED', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 101', purchaseDate: new Date('2023-08-15'), condition: 'EXCELLENT', serialNumber: 'SN-BBF-001', assignedTo: 'Block 45 Proctor', remarks: '4 bunk beds verified in Room 101', imageUrl: '/assets/images/properties/bunk_bed.jpg', imagesJson: JSON.stringify(['/assets/images/properties/bunk_bed.jpg']) },
-      { id: 'prop-2', propertyCode: 'WU-PROP-2024-002', name: 'High-Density Orthopedic Dorm Mattress (4-inch)', category: 'FURNITURE', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 101 Bed 1', purchaseDate: new Date('2023-08-15'), condition: 'GOOD', serialNumber: 'SN-MAT-1011', assignedTo: 'Abebe Kebede (WCU/2024/0001)', imageUrl: '/assets/images/properties/dorm_mattress.jpg', imagesJson: JSON.stringify(['/assets/images/properties/dorm_mattress.jpg']) },
-      { id: 'prop-3', propertyCode: 'WU-PROP-2024-003', name: 'Dell OptiPlex 7090 Desktop Computer', category: 'ELECTRONICS', buildingType: 'ACADEMIC_BLOCK', buildingName: 'Engineering Complex A', roomNumber: 'Lab 204 (Software Lab)', purchaseDate: new Date('2022-11-20'), condition: 'EXCELLENT', serialNumber: 'DL-7090-WU-0442', assignedTo: 'Software Eng Dept Lab Coordinator', imageUrl: '/assets/images/properties/desktop_pc.jpg', imagesJson: JSON.stringify(['/assets/images/properties/desktop_pc.jpg']) },
-      { id: 'prop-4', propertyCode: 'WU-PROP-2024-004', name: 'Binocular Compound Laboratory Microscope', category: 'LABORATORY', buildingType: 'LABORATORY', buildingName: 'Health Sciences Hall', roomNumber: 'Medical Lab 1', purchaseDate: new Date('2023-02-10'), condition: 'GOOD', serialNumber: 'MIC-OLYMP-88', assignedTo: 'Head of Medical Laboratory Sciences', imageUrl: '/assets/images/properties/microscope.jpg', imagesJson: JSON.stringify(['/assets/images/properties/microscope.jpg']) },
-      { id: 'prop-5', propertyCode: 'WU-PROP-2024-005', name: 'Heavy-Duty Dormitory Wooden Study Desk & Chair', category: 'FURNITURE', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 103', purchaseDate: new Date('2021-09-01'), condition: 'NEEDS_REPAIR', serialNumber: 'SN-DSK-45103', remarks: 'Table drawer handle broken, reported for maintenance', imageUrl: '/assets/images/properties/study_desk.jpg', imagesJson: JSON.stringify(['/assets/images/properties/study_desk.jpg']) },
-      { id: 'prop-6', propertyCode: 'WU-PROP-2024-006', name: 'Industrial Water Booster Pump 5.5 HP', category: 'OTHER', buildingType: 'DORMITORY', buildingName: 'Block 45 / Block 46 Pump Station', roomNumber: 'Sub-level Plant Room', purchaseDate: new Date('2022-04-12'), condition: 'GOOD', serialNumber: 'PUMP-GRUNDFOS-55', remarks: 'Main supply pump for student dorm washrooms', imageUrl: '/assets/images/properties/water_pump.jpg', imagesJson: JSON.stringify(['/assets/images/properties/water_pump.jpg']) }
+      { id: 'prop-1', propertyCode: 'WCU-PROP-2024-001', name: 'Heavy Duty Steel Double Bunk Bed Frame', category: 'DORM_BED', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 101', purchaseDate: new Date('2023-08-15'), condition: 'EXCELLENT', serialNumber: 'SN-BBF-001', assignedTo: 'Block 45 Proctor', remarks: '4 bunk beds verified in Room 101', imageUrl: '/assets/images/properties/bunk_bed.jpg', imagesJson: JSON.stringify(['/assets/images/properties/bunk_bed.jpg']) },
+      { id: 'prop-2', propertyCode: 'WCU-PROP-2024-002', name: 'High-Density Orthopedic Dorm Mattress (4-inch)', category: 'FURNITURE', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 101 Bed 1', purchaseDate: new Date('2023-08-15'), condition: 'GOOD', serialNumber: 'SN-MAT-1011', assignedTo: 'Abebe Kebede (WCU/2024/0001)', imageUrl: '/assets/images/properties/dorm_mattress.jpg', imagesJson: JSON.stringify(['/assets/images/properties/dorm_mattress.jpg']) },
+      { id: 'prop-3', propertyCode: 'WCU-PROP-2024-003', name: 'Dell OptiPlex 7090 Desktop Computer', category: 'ELECTRONICS', buildingType: 'ACADEMIC_BLOCK', buildingName: 'Engineering Complex A', roomNumber: 'Lab 204 (Software Lab)', purchaseDate: new Date('2022-11-20'), condition: 'EXCELLENT', serialNumber: 'DL-7090-WCU-0442', assignedTo: 'Software Eng Dept Lab Coordinator', imageUrl: '/assets/images/properties/desktop_pc.jpg', imagesJson: JSON.stringify(['/assets/images/properties/desktop_pc.jpg']) },
+      { id: 'prop-4', propertyCode: 'WCU-PROP-2024-004', name: 'Binocular Compound Laboratory Microscope', category: 'LABORATORY', buildingType: 'LABORATORY', buildingName: 'Health Sciences Hall', roomNumber: 'Medical Lab 1', purchaseDate: new Date('2023-02-10'), condition: 'GOOD', serialNumber: 'MIC-OLYMP-88', assignedTo: 'Head of Medical Laboratory Sciences', imageUrl: '/assets/images/properties/microscope.jpg', imagesJson: JSON.stringify(['/assets/images/properties/microscope.jpg']) },
+      { id: 'prop-5', propertyCode: 'WCU-PROP-2024-005', name: 'Heavy-Duty Dormitory Wooden Study Desk & Chair', category: 'FURNITURE', buildingType: 'DORMITORY', buildingName: 'Block 45 - Tewodros Hall', roomNumber: 'Room 103', purchaseDate: new Date('2021-09-01'), condition: 'NEEDS_REPAIR', serialNumber: 'SN-DSK-45103', remarks: 'Table drawer handle broken, reported for maintenance', imageUrl: '/assets/images/properties/study_desk.jpg', imagesJson: JSON.stringify(['/assets/images/properties/study_desk.jpg']) },
+      { id: 'prop-6', propertyCode: 'WCU-PROP-2024-006', name: 'Industrial Water Booster Pump 5.5 HP', category: 'OTHER', buildingType: 'DORMITORY', buildingName: 'Block 45 / Block 46 Pump Station', roomNumber: 'Sub-level Plant Room', purchaseDate: new Date('2022-04-12'), condition: 'GOOD', serialNumber: 'PUMP-GRUNDFOS-55', remarks: 'Main supply pump for student dorm washrooms', imageUrl: '/assets/images/properties/water_pump.jpg', imagesJson: JSON.stringify(['/assets/images/properties/water_pump.jpg']) }
     ],
     skipDuplicates: true
   });
@@ -372,10 +377,10 @@ export async function ensureDatabaseSeeded(prisma: PrismaClient): Promise<boolea
   // 9. Maintenance Complaints
   await prisma.maintenanceComplaint.createMany({
     data: [
-      { id: 'maint-1', ticketNumber: 'WU-MNT-2024-001', studentIdNumber: 'WCU/2024/0001', studentId: 'user-student', studentName: 'Abebe Kebede Tadesse', studentPhone: '+251 922 123456', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-101', category: 'WATER_PLUMBING', description: 'Shower tap valve is leaking continuously and water pressure in the 1st floor corridor washroom is fluctuating.', priority: 'HIGH', status: 'IN_PROGRESS', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=400', repairNotes: 'Replaced rubber washer gasket and tightened flange.' },
-      { id: 'maint-2', ticketNumber: 'WU-MNT-2024-002', studentIdNumber: 'WCU/2024/0030', studentName: 'Binyam Fikre', studentPhone: '+251 911 556677', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-103', category: 'ELECTRICITY', description: 'Fluorescent ceiling light tube and wall switch sparking when turned on. Urgent safety hazard.', priority: 'URGENT', status: 'ASSIGNED', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma' },
-      { id: 'maint-3', ticketNumber: 'WU-MNT-2024-003', studentIdNumber: 'WCU/2024/0020', studentName: 'Samuel Alemu', studentPhone: '+251 944 332211', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-102', category: 'DOORS_WINDOWS', description: 'Window latch bolt is stuck and cannot close securely against wind/rain.', priority: 'MEDIUM', status: 'COMPLETED', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma', repairNotes: 'Installed new steel sliding latch and lubricated hinges.' },
-      { id: 'maint-4', ticketNumber: 'WU-MNT-2026-004', studentIdNumber: 'WCU/2024/0002', studentName: 'Tigist Haile Mengistu', studentPhone: '+251 911 887766', dormitoryName: 'Block 46 - Taytu Hall (Women)', roomNumber: 'B46-101', category: 'SANITATION_TOILET', description: 'Floor 1 washroom drainage flow slowing down; preventive cleaning needed.', priority: 'MEDIUM', status: 'SUBMITTED' }
+      { id: 'maint-1', ticketNumber: 'WCU-MNT-2024-001', studentIdNumber: 'WCU/2024/0001', studentId: 'user-student', studentName: 'Abebe Kebede Tadesse', studentPhone: '+251 922 123456', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-101', category: 'WATER_PLUMBING', description: 'Shower tap valve is leaking continuously and water pressure in the 1st floor corridor washroom is fluctuating.', priority: 'HIGH', status: 'IN_PROGRESS', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma', imageUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=400', repairNotes: 'Replaced rubber washer gasket and tightened flange.' },
+      { id: 'maint-2', ticketNumber: 'WCU-MNT-2024-002', studentIdNumber: 'WCU/2024/0030', studentName: 'Binyam Fikre', studentPhone: '+251 911 556677', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-103', category: 'ELECTRICITY', description: 'Fluorescent ceiling light tube and wall switch sparking when turned on. Urgent safety hazard.', priority: 'URGENT', status: 'ASSIGNED', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma' },
+      { id: 'maint-3', ticketNumber: 'WCU-MNT-2024-003', studentIdNumber: 'WCU/2024/0020', studentName: 'Samuel Alemu', studentPhone: '+251 944 332211', dormitoryName: 'Block 45 - Tewodros Hall (Men)', roomNumber: 'B45-102', category: 'DOORS_WINDOWS', description: 'Window latch bolt is stuck and cannot close securely against wind/rain.', priority: 'MEDIUM', status: 'COMPLETED', assignedStaffId: 'user-maint-staff', assignedStaffName: 'Engineer Dawit Girma', repairNotes: 'Installed new steel sliding latch and lubricated hinges.' },
+      { id: 'maint-4', ticketNumber: 'WCU-MNT-2026-004', studentIdNumber: 'WCU/2024/0002', studentName: 'Tigist Haile Mengistu', studentPhone: '+251 911 887766', dormitoryName: 'Block 46 - Taytu Hall (Women)', roomNumber: 'B46-101', category: 'SANITATION_TOILET', description: 'Floor 1 washroom drainage flow slowing down; preventive cleaning needed.', priority: 'MEDIUM', status: 'SUBMITTED' }
     ],
     skipDuplicates: true
   });

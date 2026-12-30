@@ -13,6 +13,7 @@ export interface User {
   name: string;
   amharicName?: string;
   email: string;
+  verificationEmail?: string;
   password?: string;
   role: UserRole;
   studentId?: string;
@@ -226,6 +227,44 @@ export interface MaintenanceComplaint {
   completedAt?: string;
   adminVerificationStatus?: 'PENDING_AUDIT' | 'VERIFIED_OK' | 'DISCREPANCY_FLAGGED';
   adminAuditNotes?: string;
+  dormStaffNotified?: boolean;
+  dormStaffAcknowledged?: boolean;
+  dormStaffName?: string;
+  dormStaffNote?: string;
+  dormStaffAcknowledgedAt?: string;
+  studentVerificationStatus?: 'PENDING' | 'VERIFIED' | 'REOPENED';
+  studentVerificationNote?: string;
+  studentVerifiedAt?: string;
+}
+
+export interface SystemNotification {
+  id: string;
+  title: string;
+  amharicTitle?: string;
+  message: string;
+  amharicMessage?: string;
+  type: 'INFO' | 'SUCCESS' | 'WARNING' | 'URGENT';
+  category: 'MAINTENANCE' | 'REGISTRATION' | 'ROSTER' | 'ALLOCATION' | 'EMAIL_SECURITY' | 'PROPERTY' | 'SYSTEM';
+  targetRoles: UserRole[];
+  targetUserIds?: string[];
+  readBy: string[];
+  createdAt: string;
+  relatedId?: string;
+  relatedTab?: string;
+}
+
+export interface EmailChangeRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  currentEmail: string;
+  requestedEmail: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  requestedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  adminNotes?: string;
 }
 
 export interface SystemAuditLog {

@@ -14,7 +14,8 @@ export const EmailSecurityModal: React.FC<EmailSecurityModalProps> = ({
   onClose,
   defaultEmail = '',
 }) => {
-  const { sendTemporaryIdToEmail, changeCredentialsByEmail } = useAuth();
+  const { sendTemporaryIdToEmail, changeCredentialsByEmail, role } = useAuth();
+  const isStaffMember = Boolean(role && ['DORMITORY_MANAGER', 'ACCOMMODATION_OFFICER', 'PROPERTY_MANAGER', 'MAINTENANCE_STAFF'].includes(role));
   const { language } = useLanguage();
 
   const [step, setStep] = useState<'REQUEST' | 'VERIFY' | 'DONE'>('REQUEST');
@@ -228,6 +229,13 @@ export const EmailSecurityModal: React.FC<EmailSecurityModalProps> = ({
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
+                {isStaffMember && newEmail.trim() && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 rounded-lg px-2.5 py-1.5">
+                    {language === 'am'
+                      ? 'ማሳሰቢያ፡ የሰራተኛ ኢሜይል ለውጥ የሚተገበረው በዋና አስተዳዳሪ (Super Admin) ከተረጋገጠ በኋላ ብቻ ነው::'
+                      : 'Note: Staff email changes only take effect after Super Admin approves & verifies your request.'}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

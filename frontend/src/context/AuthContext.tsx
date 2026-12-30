@@ -13,7 +13,9 @@ import {
   AccommodationApplication,
   Property,
   MaintenanceComplaint,
-  SystemAuditLog
+  SystemAuditLog,
+  SystemNotification,
+  EmailChangeRequest
 } from '../types';
 import {
   INITIAL_USERS,
@@ -87,6 +89,8 @@ interface LoginResult {
   message?: string;
   requiresTempIdVerification?: boolean;
   requiresLoginEmailOtp?: boolean;
+  requiresAccountChoice?: boolean;
+  matchingAccounts?: User[];
   pendingUser?: User;
 }
 
@@ -99,9 +103,11 @@ interface AuthContextType {
   switchRole: (role: UserRole) => void;
 
   // Email Temporary ID & Verification Actions (delivered strictly to Gmail/Email Inbox)
-  sendTemporaryIdToEmail: (email: string, recipientName: string, purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL') => Promise<TempIdDispatchResult>;
+  sendTemporaryIdToEmail: (email: string, recipientName: string, purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL') => Promise<TempIdDispatchResult>;
   verifyTemporaryIdCode: (email: string, tempId: string) => Promise<{ success: boolean; message: string }>;
   verifyStudentLoginOtp: (params: { userId: string; code: string }) => Promise<{ success: boolean; message: string; user?: User }>;
+  verifyUserLoginOtp: (params: { userId: string; code: string; pendingUser?: User }) => Promise<{ success: boolean; message: string; user?: User }>;
+  loginWithServerCheck: (identifier: string, password: string) => Promise<LoginResult>;
   validateStudentForEmailTempId: (data: {
     studentCategory?: StudentCategory;
     studentId: string;
@@ -119,13 +125,22 @@ interface AuthContextType {
     tempId: string;
     newEmail?: string;
     newPassword?: string;
-  }) => Promise<{ success: boolean; message: string; user?: User }>;
+  }) => Promise<{ success: boolean; message: string; user?: User; pendingAdminApproval?: boolean }>;
   changeCredentialsByEmail: (params: {
     currentEmail: string;
     tempId: string;
     newEmail?: string;
     newPassword?: string;
-  }) => Promise<{ success: boolean; message: string }>;
+  }) => Promise<{ success: boolean; message: string; pendingAdminApproval?: boolean }>;
+
+  // Real-Time Notifications & Staff Email Change Approvals
+  notifications: SystemNotification[];
+  emailChangeRequests: EmailChangeRequest[];
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  reviewEmailChangeRequest: (id: string, decision: 'APPROVE' | 'REJECT', adminNotes?: string) => Promise<{ success: boolean; message: string }>;
+  refreshFromServer: () => Promise<void>;
+  serverOnline: boolean;
 
   // Verification & Registration
   officialStudents: OfficialStudentRecord[];
@@ -205,6 +220,8 @@ interface AuthContextType {
   // Maintenance Actions
   submitComplaint: (complaint: Omit<MaintenanceComplaint, 'id' | 'ticketNumber' | 'createdAt' | 'status'>) => MaintenanceComplaint;
   updateComplaintStatus: (id: string, status: MaintenanceComplaint['status'], repairNotes?: string) => void;
+  acknowledgeComplaintAsDorm: (id: string, note?: string) => void;
+  verifyComplaintAsStudent: (id: string, decision: 'VERIFIED' | 'REOPENED', note?: string) => void;
   adminAuditComplaint: (id: string, status: 'VERIFIED_OK' | 'DISCREPANCY_FLAGGED', notes: string) => void;
 
   // Property Actions
@@ -213,6 +230,29 @@ interface AuthContextType {
   transferProperty: (id: string, newBuilding: string, newRoom: string) => void;
 }
 
+const ORIGINAL_STAFF_USERNAMES: Record<string, string> = {
+  'user-admin': 'admin@wachemo.edu.et',
+  'user-dorm-mgr': 'dorm.mgr@wachemo.edu.et',
+  'user-accom-off': 'accommodation@wachemo.edu.et',
+  'user-prop-mgr': 'property@wachemo.edu.et',
+  'user-maint-staff': 'maintenance@wachemo.edu.et',
+};
+
+const normalizeUserRecord = (u: User): User => {
+  const origEmail = u.id ? ORIGINAL_STAFF_USERNAMES[u.id] : undefined;
+  if (origEmail) {
+    return {
+      ...u,
+      email: origEmail,
+      verificationEmail: u.verificationEmail || 'ylikneh@gmail.com',
+    };
+  }
+  if (String(u.email || '').trim().toLowerCase() === 'abebe.wu@wachemo.edu.et') {
+    return { ...u, email: 'abebe.wcu@wachemo.edu.et' };
+  }
+  return u;
+};
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -220,7 +260,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('wu_current_user');
     if (!saved) return null;
-    const parsed: User = JSON.parse(saved);
+    const parsed: User = normalizeUserRecord(JSON.parse(saved));
     if (parsed.role === 'STUDENT' && parsed.studentId && parsed.batch) {
       return { ...parsed, studentId: alignStudentIdWithBatch(parsed.studentId, parsed.batch) };
     }
@@ -229,11 +269,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [officialStudents, setOfficialStudents] = useState<OfficialStudentRecord[]>(() => {
     const saved = localStorage.getItem('wu_official_students');
+    const seedById = new Map(INITIAL_OFFICIAL_STUDENTS.map(s => [s.id, s]));
     const normalizeList = (list: OfficialStudentRecord[]) =>
-      list.map(s => ({
-        ...s,
-        studentId: alignStudentIdWithBatch(s.studentId, s.batch)
-      }));
+      list.map(s => {
+        const seed = seedById.get(s.id);
+        const hasMojibake = s.amharicName && /á[Š‹ŒŽ‘’“”•–—˜™š›œžŸ\u0080-\u00BF]/.test(s.amharicName);
+        return {
+          ...s,
+          amharicName: hasMojibake && seed?.amharicName ? seed.amharicName : s.amharicName,
+          studentId: alignStudentIdWithBatch(s.studentId, s.batch)
+        };
+      });
     if (!saved) return normalizeList(INITIAL_OFFICIAL_STUDENTS);
     const parsed: OfficialStudentRecord[] = JSON.parse(saved);
     const existingIds = new Set(parsed.map(s => s.id));
@@ -243,12 +289,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [colleges, setColleges] = useState<College[]>(() => {
     const saved = localStorage.getItem('wu_colleges');
-    return saved ? JSON.parse(saved) : INITIAL_COLLEGES;
+    const list: College[] = saved ? JSON.parse(saved) : INITIAL_COLLEGES;
+    const seedById = new Map(INITIAL_COLLEGES.map(c => [c.id, c]));
+    return list.map(c => {
+      const seed = seedById.get(c.id);
+      const hasMojibake = c.amharicName && /á[Š‹ŒŽ‘’“”•–—˜™š›œžŸ\u0080-\u00BF]/.test(c.amharicName);
+      return hasMojibake && seed ? { ...c, amharicName: seed.amharicName } : c;
+    });
   });
 
   const [departments, setDepartments] = useState<Department[]>(() => {
     const saved = localStorage.getItem('wu_departments');
-    return saved ? JSON.parse(saved) : INITIAL_DEPARTMENTS;
+    const list: Department[] = saved ? JSON.parse(saved) : INITIAL_DEPARTMENTS;
+    const seedById = new Map(INITIAL_DEPARTMENTS.map(d => [d.id, d]));
+    return list.map(d => {
+      const seed = seedById.get(d.id);
+      const hasMojibake = d.amharicName && /á[Š‹ŒŽ‘’“”•–—˜™š›œžŸ\u0080-\u00BF]/.test(d.amharicName);
+      return hasMojibake && seed ? { ...d, amharicName: seed.amharicName } : d;
+    });
   });
 
   const [batches] = useState<Batch[]>(INITIAL_BATCHES);
@@ -256,7 +314,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [dormitories, setDormitories] = useState<Dormitory[]>(() => {
     const saved = localStorage.getItem('wu_dormitories');
-    return saved ? JSON.parse(saved) : INITIAL_DORMITORIES;
+    const list: Dormitory[] = saved ? JSON.parse(saved) : INITIAL_DORMITORIES;
+    const seedById = new Map(INITIAL_DORMITORIES.map(d => [d.id, d]));
+    return list.map(d => {
+      const seed = seedById.get(d.id);
+      const hasMojibake = d.amharicName && /á[Š‹ŒŽ‘’“”•–—˜™š›œžŸ\u0080-\u00BF]/.test(d.amharicName);
+      return hasMojibake && seed ? { ...d, amharicName: seed.amharicName } : d;
+    });
   });
 
   const [rooms, setRooms] = useState<Room[]>(() => {
@@ -289,39 +353,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const seedMap = new Map(INITIAL_PROPERTIES.map(p => [p.id, p]));
     return parsed.map(item => {
       const seed = seedMap.get(item.id);
-      if (seed && !item.imageUrl && (!item.images || item.images.length === 0)) {
-        return { ...item, imageUrl: seed.imageUrl, images: seed.images };
+      const propertyCode = item.propertyCode ? item.propertyCode.replace(/^WU-/i, 'WCU-') : item.propertyCode;
+      const serialNumber = item.serialNumber ? item.serialNumber.replace(/-WU-/gi, '-WCU-') : item.serialNumber;
+      const base = { ...item, propertyCode, serialNumber };
+      if (seed && !base.imageUrl && (!base.images || base.images.length === 0)) {
+        return { ...base, imageUrl: seed.imageUrl, images: seed.images };
       }
-      return item;
+      return base;
     });
   });
 
   const [complaints, setComplaints] = useState<MaintenanceComplaint[]>(() => {
     const saved = localStorage.getItem('wu_complaints');
-    return saved ? JSON.parse(saved) : INITIAL_MAINTENANCE_COMPLAINTS;
+    const list: MaintenanceComplaint[] = saved ? JSON.parse(saved) : INITIAL_MAINTENANCE_COMPLAINTS;
+    return list.map(c => ({
+      ...c,
+      ticketNumber: c.ticketNumber ? c.ticketNumber.replace(/^WU-/i, 'WCU-') : c.ticketNumber,
+      studentId: c.studentId ? alignStudentIdWithBatch(c.studentId) : c.studentId
+    }));
   });
 
   const [auditLogs, setAuditLogs] = useState<SystemAuditLog[]>(() => {
     const saved = localStorage.getItem('wu_audit_logs');
-    return saved ? JSON.parse(saved) : INITIAL_AUDIT_LOGS;
+    const list: SystemAuditLog[] = saved ? JSON.parse(saved) : INITIAL_AUDIT_LOGS;
+    return list.map(l => ({
+      ...l,
+      details: l.details ? l.details.replace(/\bwu_batch2024_admissions\.xlsx\b/gi, 'wcu_batch2024_admissions.xlsx') : l.details
+    }));
   });
 
   const [allUsers, setAllUsers] = useState<User[]>(() => {
     const saved = localStorage.getItem('wu_all_users');
     const list: User[] = saved ? JSON.parse(saved) : INITIAL_USERS;
-    return list.map(u =>
-      u.role === 'STUDENT' && u.studentId && u.batch
+    return list.map(raw => {
+      const u = normalizeUserRecord(raw);
+      return u.role === 'STUDENT' && u.studentId && u.batch
         ? { ...u, studentId: alignStudentIdWithBatch(u.studentId, u.batch) }
-        : u
-    );
+        : u;
+    });
   });
 
-  const BACKEND_API = 'http://localhost:5000';
+  // Real-time notifications (NO sample placeholders — strictly from server events!)
+  const [notifications, setNotifications] = useState<SystemNotification[]>([]);
+  const [emailChangeRequests, setEmailChangeRequests] = useState<EmailChangeRequest[]>([]);
+  const [serverOnline, setServerOnline] = useState<boolean>(false);
+
+  // Use VITE_API_URL in production (e.g., Vercel frontend -> Render/Railway HTTPS backend).
+  // In local dev/LAN, relative '/api' automatically proxies through Vite :3000 to host backend :5000.
+  const BACKEND_API = String((import.meta as any).env?.VITE_API_URL || '').replace(/\/+$/, '');
+  const isRemoteStaticHostWithoutApi =
+    !BACKEND_API &&
+    typeof window !== 'undefined' &&
+    window.location.hostname.endsWith('.vercel.app');
 
   const sendTemporaryIdToEmail = async (
     email: string,
     recipientName: string,
-    purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL'
+    purpose: 'STUDENT_REGISTER' | 'STUDENT_LOGIN' | 'STAFF_LOGIN' | 'STAFF_INVITE' | 'CHANGE_PASSWORD' | 'CHANGE_EMAIL'
   ): Promise<TempIdDispatchResult> => {
     const cleanEmail = email.trim().toLowerCase();
 
@@ -349,7 +437,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       return {
         success: false,
-        message: 'Backend mail server on port 5000 is offline. Start backend and configure Gmail SMTP so Temporary ID can be sent to your Gmail account.'
+        message: isRemoteStaticHostWithoutApi
+          ? 'This Vercel deployment is missing VITE_API_URL. Vercel only hosts the frontend — deploy the backend (Render/Railway) with Gmail SMTP and set VITE_API_URL in Vercel Project Settings → Environment Variables, then redeploy.'
+          : 'Cannot reach the Wachemo server email service right now. Please confirm the host server is running and connected to the same network.'
       };
     }
   };
@@ -378,7 +468,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       return {
         success: false,
-        message: 'Cannot reach backend verification server on port 5000.'
+        message: 'Cannot reach the Wachemo verification server. Confirm the host server is running.'
       };
     }
   };
@@ -389,59 +479,107 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'Content-Type': 'application/json' },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }).catch(() => {
-      // Backend or PostgreSQL temporarily unreachable; local cache stays intact
+      // Backend temporarily unreachable; local cache stays intact
     });
   };
 
-  // Hydrate live PostgreSQL state on initial mount when backend is online
+  const syncCollectionToServer = (collection: string, items: unknown[]) => {
+    syncPostgres('/api/sync/collection', 'POST', { collection, items });
+  };
+
+  const refreshFromServer = async () => {
+    try {
+      const res = await fetch(`${BACKEND_API}/api/bootstrap`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || (data.source !== 'PostgreSQL' && data.source !== 'SHARED_STORE')) return;
+      setServerOnline(true);
+      if (Array.isArray(data.colleges) && data.colleges.length > 0) setColleges(data.colleges);
+      if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
+      if (Array.isArray(data.officialStudents) && data.officialStudents.length > 0) {
+        setOfficialStudents((data.officialStudents as OfficialStudentRecord[]).map(s => ({
+          ...s,
+          studentId: alignStudentIdWithBatch(s.studentId, s.batch)
+        })));
+      }
+      if (Array.isArray(data.allUsers) && data.allUsers.length > 0) {
+        const cleaned = (data.allUsers as User[]).map(raw => {
+          const u = normalizeUserRecord(raw);
+          return u.role === 'STUDENT' && u.studentId && u.batch
+            ? { ...u, studentId: alignStudentIdWithBatch(u.studentId, u.batch) }
+            : u;
+        });
+        setAllUsers(cleaned);
+        setCurrentUser(prev => {
+          if (!prev) return prev;
+          const fresh = cleaned.find(u => u.id === prev.id);
+          return fresh ? { ...prev, ...fresh } : prev;
+        });
+      }
+      if (Array.isArray(data.dormitories) && data.dormitories.length > 0) setDormitories(data.dormitories);
+      if (Array.isArray(data.rooms) && data.rooms.length > 0) {
+        setRooms((data.rooms as Room[]).map(r => ({
+          ...r,
+          beds: r.beds.map(b =>
+            b.studentId && b.studentBatch
+              ? { ...b, studentId: alignStudentIdWithBatch(b.studentId, b.studentBatch) }
+              : b
+          )
+        })));
+      }
+      if (Array.isArray(data.applications)) {
+        setApplications((data.applications as AccommodationApplication[]).map(a => ({
+          ...a,
+          studentId: alignStudentIdWithBatch(a.studentId, a.batch),
+          studentIdNumber: alignStudentIdWithBatch(a.studentIdNumber, a.batch)
+        })));
+      }
+      if (Array.isArray(data.properties) && data.properties.length > 0) {
+        setProperties((data.properties as Property[]).map(item => ({
+          ...item,
+          propertyCode: item.propertyCode ? item.propertyCode.replace(/^WU-/i, 'WCU-') : item.propertyCode,
+          serialNumber: item.serialNumber ? item.serialNumber.replace(/-WU-/gi, '-WCU-') : item.serialNumber
+        })));
+      }
+      if (Array.isArray(data.complaints)) {
+        setComplaints((data.complaints as MaintenanceComplaint[]).map(c => ({
+          ...c,
+          ticketNumber: c.ticketNumber ? c.ticketNumber.replace(/^WU-/i, 'WCU-') : c.ticketNumber,
+          studentId: c.studentId ? alignStudentIdWithBatch(c.studentId) : c.studentId
+        })));
+      }
+      if (Array.isArray(data.auditLogs) && data.auditLogs.length > 0) setAuditLogs(data.auditLogs);
+      if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+      if (Array.isArray(data.emailChangeRequests)) setEmailChangeRequests(data.emailChangeRequests);
+    } catch {
+      setServerOnline(false);
+    }
+  };
+
+  // Hydrate shared server state on mount + subscribe to REAL-TIME SSE updates across ALL phones & PCs!
   useEffect(() => {
-    let active = true;
-    void fetch(`${BACKEND_API}/api/bootstrap`)
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (!active || !data || data.source !== 'PostgreSQL') return;
-        if (Array.isArray(data.colleges) && data.colleges.length > 0) setColleges(data.colleges);
-        if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments);
-        if (Array.isArray(data.officialStudents) && data.officialStudents.length > 0) {
-          setOfficialStudents((data.officialStudents as OfficialStudentRecord[]).map(s => ({
-            ...s,
-            studentId: alignStudentIdWithBatch(s.studentId, s.batch)
-          })));
-        }
-        if (Array.isArray(data.allUsers) && data.allUsers.length > 0) {
-          setAllUsers((data.allUsers as User[]).map(u =>
-            u.role === 'STUDENT' && u.studentId && u.batch
-              ? { ...u, studentId: alignStudentIdWithBatch(u.studentId, u.batch) }
-              : u
-          ));
-        }
-        if (Array.isArray(data.dormitories) && data.dormitories.length > 0) setDormitories(data.dormitories);
-        if (Array.isArray(data.rooms) && data.rooms.length > 0) {
-          setRooms((data.rooms as Room[]).map(r => ({
-            ...r,
-            beds: r.beds.map(b =>
-              b.studentId && b.studentBatch
-                ? { ...b, studentId: alignStudentIdWithBatch(b.studentId, b.studentBatch) }
-                : b
-            )
-          })));
-        }
-        if (Array.isArray(data.applications)) {
-          setApplications((data.applications as AccommodationApplication[]).map(a => ({
-            ...a,
-            studentId: alignStudentIdWithBatch(a.studentId, a.batch),
-            studentIdNumber: alignStudentIdWithBatch(a.studentIdNumber, a.batch)
-          })));
-        }
-        if (Array.isArray(data.properties) && data.properties.length > 0) setProperties(data.properties);
-        if (Array.isArray(data.complaints)) setComplaints(data.complaints);
-        if (Array.isArray(data.auditLogs) && data.auditLogs.length > 0) setAuditLogs(data.auditLogs);
-      })
-      .catch(() => {
-        // Offline fallback uses cached localStorage / seed state
+    void refreshFromServer();
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource(`${BACKEND_API}/api/events`);
+      es.addEventListener('connected', () => {
+        setServerOnline(true);
       });
+      es.addEventListener('state_updated', () => {
+        void refreshFromServer();
+      });
+      es.onerror = () => {
+        setServerOnline(false);
+      };
+    } catch {
+      // Fallback polling below handles sync
+    }
+    const pollId = setInterval(() => {
+      void refreshFromServer();
+    }, 15000);
     return () => {
-      active = false;
+      clearInterval(pollId);
+      if (es) es.close();
     };
   }, []);
 
@@ -518,33 +656,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Please enter your Student ID or Official Staff Email.' };
     }
 
-    // Check if matching predefined user by studentId or email
-    const matched = allUsers.find(u =>
+    // Check matching users by studentId or email (handles multiple staff/admin sharing ylikneh@gmail.com)
+    const matches = allUsers.filter(u =>
       u.email.toLowerCase() === trimmed ||
       (u.studentId && u.studentId.toLowerCase() === trimmed)
     );
 
-    if (!matched) {
+    if (matches.length === 0) {
       return {
         success: false,
         message: 'Account not found. Please verify your Student ID or Email.'
       };
     }
 
-    // Check password: if custom password exists on user record, enforce it strictly; otherwise allow default demo password 'password123'
-    if (matched.password) {
-      if (cleanPass !== matched.password) {
-        return {
-          success: false,
-          message: 'Incorrect password. Please try again.'
-        };
-      }
-    } else if (cleanPass && cleanPass !== 'password123') {
+    const passMatches = matches.filter(u =>
+      u.password ? cleanPass === u.password : (!cleanPass || cleanPass === 'password123')
+    );
+
+    if (passMatches.length === 0) {
       return {
         success: false,
         message: 'Incorrect password. Please try again.'
       };
     }
+
+    if (passMatches.length > 1) {
+      return {
+        success: false,
+        requiresAccountChoice: true,
+        matchingAccounts: passMatches,
+        message: 'Multiple staff/admin accounts share this email. Select which role you want to sign into.'
+      };
+    }
+
+    const matched = passMatches[0];
 
     // Require email Temporary ID verification for newly invited staff accounts
     if (matched.emailVerified === false) {
@@ -557,9 +702,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    // Require 6-digit email verification code on EVERY student login after registration
-    if (matched.role === 'STUDENT') {
-      logAudit('STUDENT_LOGIN_OTP_REQUIRED', `Student ${matched.studentId || matched.email} prompted for 6-digit email login verification.`);
+    // Require 6-digit email verification code on EVERY login for Students, Staff & Admin
+    // (after email account has been added/verified)
+    if (matched.role === 'STUDENT' || (matched.email && matched.email.includes('@'))) {
+      logAudit('LOGIN_OTP_REQUIRED', `${matched.role} ${matched.studentId || matched.email} prompted for 6-digit email verification.`);
       return {
         success: false,
         requiresLoginEmailOtp: true,
@@ -573,25 +719,86 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true };
   };
 
-  const verifyStudentLoginOtp = async (params: {
+  // Authoritative server-side login check (works across ALL phones & PCs even before cache refresh!)
+  const loginWithServerCheck = async (identifier: string, password: string): Promise<LoginResult> => {
+    const trimmed = identifier.trim();
+    const cleanPass = password.trim();
+    if (!trimmed) {
+      return { success: false, message: 'Please enter your Student ID or Official Email.' };
+    }
+    try {
+      const res = await fetch(`${BACKEND_API}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: trimmed, password: cleanPass }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.user) {
+        const srvUser = data.user as User;
+        setAllUsers(prev => {
+          const exists = prev.some(u => u.id === srvUser.id);
+          return exists ? prev.map(u => u.id === srvUser.id ? { ...u, ...srvUser } : u) : [...prev, srvUser];
+        });
+        if (srvUser.emailVerified === false) {
+          return {
+            success: false,
+            requiresTempIdVerification: true,
+            pendingUser: srvUser,
+            message: `First-time verification required: Enter the Temporary ID sent to ${srvUser.email} to confirm your account.`
+          };
+        }
+        return {
+          success: false,
+          requiresLoginEmailOtp: true,
+          pendingUser: srvUser,
+          message: `Security verification required: Enter the 6-digit code sent to ${srvUser.email} to finish signing in.`
+        };
+      }
+        if (data.requiresAccountChoice && Array.isArray(data.matchingAccounts)) {
+          return {
+            success: false,
+            requiresAccountChoice: true,
+            matchingAccounts: data.matchingAccounts as User[],
+            message: data.message || 'Select which staff/admin role you want to sign into.',
+          };
+        }
+        if (res.status === 401 && data?.error) {
+          return { success: false, message: data.error };
+        }
+      } catch {
+        // Fallback to local state when server unreachable
+      }
+      return login(identifier, password);
+  };
+
+  const verifyUserLoginOtp = async (params: {
     userId: string;
     code: string;
+    pendingUser?: User;
   }): Promise<{ success: boolean; message: string; user?: User }> => {
-    const target = allUsers.find(u => u.id === params.userId && u.role === 'STUDENT');
+    const target = params.pendingUser || allUsers.find(u => u.id === params.userId);
     if (!target) {
-      return { success: false, message: 'Student account not found.' };
+      return { success: false, message: 'Account not found.' };
     }
     const cleanCode = params.code.replace(/\D/g, '');
     if (cleanCode.length !== 6) {
       return { success: false, message: 'Please enter the exact 6-digit verification code sent to your email.' };
     }
-    const check = await verifyTemporaryIdCode(target.email, cleanCode);
+    const verifyEmail = target.verificationEmail || target.email;
+    const check = await verifyTemporaryIdCode(verifyEmail, cleanCode);
     if (!check.success) {
       return { success: false, message: check.message };
     }
     setCurrentUser(target);
-    logAudit('USER_LOGIN', `Student ${target.name} (${target.studentId || target.email}) logged in after 6-digit email verification.`);
+    logAudit('USER_LOGIN', `${target.role} ${target.name} (${target.studentId || target.email}) logged in after 6-digit email verification.`);
     return { success: true, message: '6-digit email verification confirmed!', user: target };
+  };
+
+  const verifyStudentLoginOtp = async (params: {
+    userId: string;
+    code: string;
+  }): Promise<{ success: boolean; message: string; user?: User }> => {
+    return verifyUserLoginOtp(params);
   };
 
   const verifyStaffTempIdAndActivate = async (params: {
@@ -604,31 +811,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!target) {
       return { success: false, message: 'Staff account not found.' };
     }
-    const check = await verifyTemporaryIdCode(target.email, params.tempId);
+    const verifyEmail = target.verificationEmail || target.email;
+    const check = await verifyTemporaryIdCode(verifyEmail, params.tempId);
     if (!check.success) {
       return { success: false, message: check.message };
     }
 
-    const updatedEmail = params.newEmail?.trim().toLowerCase() || target.email;
+    const requestedNewEmail = params.newEmail?.trim().toLowerCase();
+    const isChangingEmail = Boolean(requestedNewEmail && requestedNewEmail !== target.email.toLowerCase());
     const updatedPassword = params.newPassword && params.newPassword.trim().length >= 6 ? params.newPassword.trim() : target.password;
-    const updatedUser: User = {
-      ...target,
-      email: updatedEmail,
-      password: updatedPassword,
-      emailVerified: true,
-      temporaryId: undefined
-    };
 
-    setAllUsers(prev => prev.map(u => u.id === target.id ? updatedUser : u));
-    setCurrentUser(updatedUser);
-    syncPostgres(`/api/staff/${target.id}`, 'PATCH', {
-      email: updatedEmail,
-      password: updatedPassword,
-      emailVerified: true,
-      temporaryId: null
-    });
-    logAudit('STAFF_EMAIL_VERIFIED_ACTIVATED', `Staff member ${target.name} confirmed Temporary ID and activated account (${updatedEmail}).`);
-    return { success: true, message: 'Temporary ID verified! Account activated.', user: updatedUser };
+    try {
+      const actRes = await fetch(`${BACKEND_API}/api/auth/activate-staff`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: target.id,
+          newEmail: isChangingEmail ? requestedNewEmail : undefined,
+          newPassword: updatedPassword,
+        }),
+      });
+      const actData = await actRes.json().catch(() => null);
+      const updatedUser: User = (actData?.user as User) || {
+        ...target,
+        password: updatedPassword,
+        emailVerified: true,
+        temporaryId: undefined,
+      };
+      setAllUsers(prev => prev.map(u => u.id === target.id ? updatedUser : u));
+      setCurrentUser(updatedUser);
+      void refreshFromServer();
+      return {
+        success: true,
+        pendingAdminApproval: isChangingEmail,
+        message: isChangingEmail
+          ? `Account activated! Your requested email change to ${requestedNewEmail} was sent to Super Admin for verification.`
+          : 'Temporary ID verified! Account activated.',
+        user: updatedUser
+      };
+    } catch {
+      const updatedUser: User = { ...target, password: updatedPassword, emailVerified: true, temporaryId: undefined };
+      setAllUsers(prev => prev.map(u => u.id === target.id ? updatedUser : u));
+      setCurrentUser(updatedUser);
+      return { success: true, message: 'Temporary ID verified! Account activated.', user: updatedUser };
+    }
   };
 
   const changeCredentialsByEmail = async (params: {
@@ -636,55 +862,116 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     tempId: string;
     newEmail?: string;
     newPassword?: string;
-  }): Promise<{ success: boolean; message: string }> => {
+  }): Promise<{ success: boolean; message: string; pendingAdminApproval?: boolean }> => {
     const lookupEmail = params.currentEmail.trim().toLowerCase();
-    const user = allUsers.find(u => u.email.toLowerCase() === lookupEmail);
+    const user = allUsers.find(u =>
+      u.email.toLowerCase() === lookupEmail ||
+      (u.verificationEmail && u.verificationEmail.toLowerCase() === lookupEmail)
+    );
     if (!user) {
       return { success: false, message: `No account found with email ${lookupEmail}.` };
     }
 
-    const verifyTargetEmail = (params.newEmail && params.newEmail.trim()) ? params.newEmail.trim().toLowerCase() : lookupEmail;
+    const baseVerifyEmail = (user.verificationEmail || user.email).toLowerCase();
+    const verifyTargetEmail = (params.newEmail && params.newEmail.trim()) ? params.newEmail.trim().toLowerCase() : baseVerifyEmail;
     const check = await verifyTemporaryIdCode(verifyTargetEmail, params.tempId);
     if (!check.success) {
-      // Also allow checking token sent to currentEmail when user only enters newPassword
-      const fallbackCheck = await verifyTemporaryIdCode(lookupEmail, params.tempId);
+      const fallbackCheck = await verifyTemporaryIdCode(baseVerifyEmail, params.tempId);
       if (!fallbackCheck.success) {
         return check;
       }
     }
 
-    const finalEmail = params.newEmail?.trim() ? params.newEmail.trim().toLowerCase() : user.email;
-    const finalPass = params.newPassword?.trim() && params.newPassword.trim().length >= 6 ? params.newPassword.trim() : user.password;
+    const isStaffEmailChange =
+      ['DORMITORY_MANAGER', 'ACCOMMODATION_OFFICER', 'PROPERTY_MANAGER', 'MAINTENANCE_STAFF'].includes(user.role) &&
+      Boolean(params.newEmail?.trim()) &&
+      params.newEmail!.trim().toLowerCase() !== lookupEmail;
 
-    const updatedUser: User = {
-      ...user,
-      email: finalEmail,
-      password: finalPass,
-      emailVerified: true
-    };
+    try {
+      const res = await fetch(`${BACKEND_API}/api/auth/change-by-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          currentEmail: lookupEmail,
+          targetEmail: verifyTargetEmail,
+          newEmail: params.newEmail?.trim() ? params.newEmail.trim().toLowerCase() : undefined,
+          newPassword: params.newPassword?.trim() || undefined,
+          tempId: params.tempId.trim()
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { success: false, message: data?.error || 'Could not update credentials.' };
+      }
 
-    setAllUsers(prev => prev.map(u => u.id === user.id ? updatedUser : u));
-    if (currentUser?.id === user.id) {
-      setCurrentUser(updatedUser);
+      if (data.pendingAdminApproval) {
+        void refreshFromServer();
+        return {
+          success: true,
+          pendingAdminApproval: true,
+          message: data.message || 'Email change request verified and sent to Super Admin for approval.'
+        };
+      }
+
+      const finalEmail = params.newEmail?.trim() ? params.newEmail.trim().toLowerCase() : user.email;
+      const finalPass = params.newPassword?.trim() && params.newPassword.trim().length >= 6 ? params.newPassword.trim() : user.password;
+      const updatedUser: User = { ...user, email: finalEmail, password: finalPass, emailVerified: true };
+      setAllUsers(prev => prev.map(u => u.id === user.id ? updatedUser : u));
+      if (currentUser?.id === user.id) setCurrentUser(updatedUser);
+      void refreshFromServer();
+      return {
+        success: true,
+        pendingAdminApproval: false,
+        message: data.message || `Security update confirmed via email verification!`
+      };
+    } catch {
+      if (isStaffEmailChange) {
+        return { success: false, message: 'Cannot submit staff email change request while server is unreachable.' };
+      }
+      return { success: false, message: 'Cannot reach server to complete credential change.' };
     }
+  };
 
-    void fetch(`${BACKEND_API}/api/auth/change-by-email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        currentEmail: lookupEmail,
-        targetEmail: verifyTargetEmail,
-        newEmail: finalEmail !== user.email ? finalEmail : undefined,
-        newPassword: finalPass !== user.password ? finalPass : undefined,
-        tempId: params.tempId.trim()
-      }),
-    }).catch(() => {});
+  const markNotificationRead = (id: string) => {
+    if (!currentUser) return;
+    setNotifications(prev =>
+      prev.map(n => n.id === id && !n.readBy.includes(currentUser.id) ? { ...n, readBy: [...n.readBy, currentUser.id] } : n)
+    );
+    syncPostgres(`/api/notifications/${id}/read`, 'PATCH', { userId: currentUser.id });
+  };
 
-    logAudit('CREDENTIALS_CHANGED_BY_EMAIL', `User ${user.name} verified email and updated ${finalEmail !== user.email ? 'email ' : ''}${finalPass !== user.password ? 'password' : ''}.`);
-    return {
-      success: true,
-      message: `Security update confirmed via email verification!${finalEmail !== user.email ? ` New email: ${finalEmail}.` : ''}`
-    };
+  const markAllNotificationsRead = () => {
+    if (!currentUser) return;
+    setNotifications(prev =>
+      prev.map(n => !n.readBy.includes(currentUser.id) ? { ...n, readBy: [...n.readBy, currentUser.id] } : n)
+    );
+    syncPostgres('/api/notifications/mark-all-read', 'POST', { userId: currentUser.id, role: currentUser.role });
+  };
+
+  const reviewEmailChangeRequest = async (id: string, decision: 'APPROVE' | 'REJECT', adminNotes?: string) => {
+    try {
+      const res = await fetch(`${BACKEND_API}/api/email-change-requests/${id}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision,
+          adminNotes,
+          reviewedBy: currentUser?.name || 'Super Admin',
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        return { success: false, message: data?.error || 'Failed to review request.' };
+      }
+      await refreshFromServer();
+      return {
+        success: true,
+        message: decision === 'APPROVE' ? 'Staff email change approved and verified!' : 'Staff email change request rejected.',
+      };
+    } catch {
+      return { success: false, message: 'Cannot reach server to review request.' };
+    }
   };
 
   // Self-verification check against the Admin Official File before sending Temp ID / registering
@@ -1398,7 +1685,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Academic Structure
   const addCollege = (college: Omit<College, 'id'>) => {
     const newCol: College = { ...college, id: `col-${Date.now()}` };
-    setColleges(prev => [...prev, newCol]);
+    setColleges(prev => {
+      const next = [...prev, newCol];
+      syncCollectionToServer('colleges', next);
+      return next;
+    });
     logAudit('COLLEGE_CREATED', `Created college: ${college.name} (${college.code})`);
   };
 
@@ -1406,12 +1697,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = colleges.find(c => c.id === id);
     if (!existing) return { success: false, message: 'College not found.' };
 
-    setColleges(prev => prev.map(c => c.id === id ? { ...c, ...updated } : c));
+    setColleges(prev => {
+      const next = prev.map(c => c.id === id ? { ...c, ...updated } : c);
+      syncCollectionToServer('colleges', next);
+      return next;
+    });
 
     // If college name changed, sync departments and students
     if (updated.name && updated.name !== existing.name) {
-      setDepartments(prev => prev.map(d => d.collegeId === id ? { ...d, collegeName: updated.name! } : d));
-      setOfficialStudents(prev => prev.map(s => s.collegeName === existing.name ? { ...s, collegeName: updated.name! } : s));
+      setDepartments(prev => {
+        const next = prev.map(d => d.collegeId === id ? { ...d, collegeName: updated.name! } : d);
+        syncCollectionToServer('departments', next);
+        return next;
+      });
+      setOfficialStudents(prev => {
+        const next = prev.map(s => s.collegeName === existing.name ? { ...s, collegeName: updated.name! } : s);
+        syncCollectionToServer('officialStudents', next);
+        return next;
+      });
     }
 
     logAudit('COLLEGE_UPDATED', `Admin updated college: ${updated.name || existing.name}`);
@@ -1431,15 +1734,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    setColleges(prev => prev.filter(c => c.id !== id));
-    setDepartments(prev => prev.filter(d => d.collegeId !== id));
+    setColleges(prev => {
+      const next = prev.filter(c => c.id !== id);
+      syncCollectionToServer('colleges', next);
+      return next;
+    });
+    setDepartments(prev => {
+      const next = prev.filter(d => d.collegeId !== id);
+      syncCollectionToServer('departments', next);
+      return next;
+    });
     logAudit('COLLEGE_DELETED', `Deleted college: ${target.name}`);
     return { success: true, message: `College '${target.name}' deleted successfully.` };
   };
 
   const addDepartment = (dept: Omit<Department, 'id'>) => {
     const newDept: Department = { ...dept, id: `dept-${Date.now()}` };
-    setDepartments(prev => [...prev, newDept]);
+    setDepartments(prev => {
+      const next = [...prev, newDept];
+      syncCollectionToServer('departments', next);
+      return next;
+    });
     logAudit('DEPARTMENT_CREATED', `Created department: ${dept.name} under ${dept.collegeName}`);
   };
 
@@ -1447,11 +1762,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = departments.find(d => d.id === id);
     if (!existing) return { success: false, message: 'Department not found.' };
 
-    setDepartments(prev => prev.map(d => d.id === id ? { ...d, ...updated } : d));
+    setDepartments(prev => {
+      const next = prev.map(d => d.id === id ? { ...d, ...updated } : d);
+      syncCollectionToServer('departments', next);
+      return next;
+    });
 
     // If department name changed, sync students
     if (updated.name && updated.name !== existing.name) {
-      setOfficialStudents(prev => prev.map(s => s.departmentName === existing.name ? { ...s, departmentName: updated.name! } : s));
+      setOfficialStudents(prev => {
+        const next = prev.map(s => s.departmentName === existing.name ? { ...s, departmentName: updated.name! } : s);
+        syncCollectionToServer('officialStudents', next);
+        return next;
+      });
     }
 
     logAudit('DEPARTMENT_UPDATED', `Admin updated department: ${updated.name || existing.name}`);
@@ -1471,7 +1794,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    setDepartments(prev => prev.filter(d => d.id !== id));
+    setDepartments(prev => {
+      const next = prev.filter(d => d.id !== id);
+      syncCollectionToServer('departments', next);
+      return next;
+    });
     logAudit('DEPARTMENT_DELETED', `Deleted department: ${target.name}`);
     return { success: true, message: `Department '${target.name}' deleted successfully.` };
   };
@@ -1908,7 +2235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const newComplaint: MaintenanceComplaint = {
       ...data,
       id: `maint-${Date.now()}`,
-      ticketNumber: `WU-MNT-2024-${String(complaints.length + 1).padStart(3, '0')}`,
+      ticketNumber: `WCU-MNT-2024-${String(complaints.length + 1).padStart(3, '0')}`,
       createdAt: new Date().toLocaleString(),
       status: 'SUBMITTED'
     };
@@ -1926,12 +2253,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...c,
           status,
           repairNotes: repairNotes || c.repairNotes,
-          completedAt: status === 'COMPLETED' ? new Date().toLocaleString() : c.completedAt
+          completedAt: status === 'COMPLETED' ? new Date().toLocaleString() : c.completedAt,
+          ...(status === 'COMPLETED' ? { studentVerificationStatus: 'PENDING' as const } : {})
         }
         : c
     ));
-    syncPostgres(`/api/complaints/${id}`, 'PATCH', { status, repairNotes });
+    syncPostgres(`/api/complaints/${id}`, 'PATCH', {
+      status,
+      repairNotes,
+      assignedStaffName: currentUser?.name,
+    });
     logAudit('MAINTENANCE_STATUS_UPDATED', `Ticket ${id} status moved to ${status}`);
+  };
+
+  const acknowledgeComplaintAsDorm = (id: string, note?: string) => {
+    const staffName = currentUser?.name || 'Dormitory Staff';
+    setComplaints(prev => prev.map(c =>
+      c.id === id
+        ? {
+          ...c,
+          dormStaffNotified: true,
+          dormStaffAcknowledged: true,
+          dormStaffName: staffName,
+          dormStaffNote: note || c.dormStaffNote,
+          dormStaffAcknowledgedAt: new Date().toLocaleString(),
+        }
+        : c
+    ));
+    syncPostgres(`/api/complaints/${id}`, 'PATCH', {
+      dormStaffAcknowledged: true,
+      dormStaffName: staffName,
+      dormStaffNote: note,
+    });
+    logAudit('MAINTENANCE_DORM_ACKNOWLEDGED', `Dormitory staff ${staffName} acknowledged ticket ${id}.`);
+  };
+
+  const verifyComplaintAsStudent = (id: string, decision: 'VERIFIED' | 'REOPENED', note?: string) => {
+    setComplaints(prev => prev.map(c =>
+      c.id === id
+        ? {
+          ...c,
+          studentVerificationStatus: decision,
+          studentVerificationNote: note,
+          studentVerifiedAt: new Date().toLocaleString(),
+          status: decision === 'VERIFIED' ? 'VERIFIED' : 'IN_PROGRESS',
+        }
+        : c
+    ));
+    syncPostgres(`/api/complaints/${id}`, 'PATCH', {
+      studentVerificationStatus: decision,
+      studentVerificationNote: note,
+    });
+    logAudit('MAINTENANCE_STUDENT_VERIFIED', `Student marked ticket ${id} as ${decision}.`);
   };
 
   // Dormitory Management
@@ -1940,13 +2313,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...dormData,
       id: `dorm-${Date.now()}`
     };
-    setDormitories(prev => [...prev, newDorm]);
+    setDormitories(prev => {
+      const next = [...prev, newDorm];
+      syncCollectionToServer('dormitories', next);
+      return next;
+    });
     logAudit('DORMITORY_ADDED', `Super Admin added dormitory block: ${newDorm.name} (${newDorm.blockNumber})`);
   };
 
   const deleteDormitory = (dormId: string) => {
     const dormToDelete = dormitories.find(d => d.id === dormId);
-    setDormitories(prev => prev.filter(d => d.id !== dormId));
+    setDormitories(prev => {
+      const next = prev.filter(d => d.id !== dormId);
+      syncCollectionToServer('dormitories', next);
+      return next;
+    });
     logAudit('DORMITORY_DELETED', `Super Admin deleted dormitory block: ${dormToDelete?.name || dormId}`);
     return { success: true, message: `Dormitory ${dormToDelete?.name || dormId} successfully deleted.` };
   };
@@ -1981,6 +2362,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updatePropertyCondition = (id: string, condition: Property['condition']) => {
     setProperties(prev => prev.map(p => p.id === id ? { ...p, condition } : p));
+    syncPostgres(`/api/properties/${id}`, 'PATCH', { condition });
     logAudit('PROPERTY_CONDITION_CHANGED', `Property ${id} condition updated to ${condition}`);
   };
 
@@ -2001,14 +2383,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: currentUser?.role || null,
         setCurrentUser,
         login,
+        loginWithServerCheck,
         logout,
         switchRole,
         sendTemporaryIdToEmail,
         verifyTemporaryIdCode,
         verifyStudentLoginOtp,
+        verifyUserLoginOtp,
         validateStudentForEmailTempId,
         verifyStaffTempIdAndActivate,
         changeCredentialsByEmail,
+        notifications,
+        emailChangeRequests,
+        markNotificationRead,
+        markAllNotificationsRead,
+        reviewEmailChangeRequest,
+        refreshFromServer,
+        serverOnline,
         officialStudents,
         verifyStudentSelfAgainstAdminFile,
         alignAllStudentIdsToBatch,
@@ -2046,6 +2437,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         runAiAutoAllocation,
         submitComplaint,
         updateComplaintStatus,
+        acknowledgeComplaintAsDorm,
+        verifyComplaintAsStudent,
         adminAuditComplaint,
         addProperty,
         updatePropertyCondition,

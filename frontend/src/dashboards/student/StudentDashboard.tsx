@@ -54,6 +54,7 @@ export const StudentDashboard: React.FC = () => {
     rooms, 
     applyForAccommodation, 
     submitComplaint,
+    verifyComplaintAsStudent,
     updateUserProfileAvatar
   } = useAuth();
   const { language, t } = useLanguage();
@@ -193,8 +194,8 @@ export const StudentDashboard: React.FC = () => {
 
     setComplaintSuccessMsg(
       language === 'am'
-        ? 'የጥገና ጥያቄዎ በተሳካ ሁኔታ ተመዝግቧል! ለቴክኒሻን ተልኳል::'
-        : 'Maintenance request logged successfully! Dispatched to campus technician.'
+        ? 'የጥገና ጥያቄዎ በተሳካ ሁኔታ ተመዝግቧል! ወዲያውኑ ለዶርም ኃላፊ፣ ለጥገና ባለሙያ እና ለዋና አስተዳዳሪ ተልኳል::'
+        : 'Maintenance request logged! Dispatched in real time to Dormitory Staff, Maintenance Staff, and Super Admin.'
     );
     setComplaintDesc('');
     setComplaintPhotoPreview('');
@@ -1019,6 +1020,50 @@ export const StudentDashboard: React.FC = () => {
                     {c.repairNotes && (
                       <div className="p-2 bg-emerald-50 dark:bg-emerald-950/40 rounded border border-emerald-200 dark:border-emerald-800/40 text-[11px] text-emerald-800 dark:text-emerald-300">
                         {language === 'am' ? 'የቴክኒሻን ማስታወሻ፡ ' : 'Technician Note: '}{c.repairNotes}
+                      </div>
+                    )}
+
+                    {c.dormStaffAcknowledged && (
+                      <div className="p-2 bg-sky-50 dark:bg-sky-950/40 rounded border border-sky-200 dark:border-sky-800/40 text-[11px] text-sky-800 dark:text-sky-200">
+                        <strong>{language === 'am' ? 'የዶርም ኃላፊ ማረጋገጫ፡ ' : 'Dormitory Staff Acknowledged: '}</strong>
+                        {c.dormStaffName || 'Proctor'}{c.dormStaffNote ? ` — ${c.dormStaffNote}` : ''}
+                      </div>
+                    )}
+
+                    {c.studentVerificationStatus === 'VERIFIED' && (
+                      <div className="p-2 bg-emerald-100/70 dark:bg-emerald-950/50 rounded border border-emerald-300 dark:border-emerald-700 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                        {language === 'am' ? '✓ በተማሪ ተረጋግጧል — ስራው ተጠናቋል' : '✓ Verified by Student — Work Confirmed Completed'}
+                      </div>
+                    )}
+
+                    {c.studentVerificationStatus === 'REOPENED' && (
+                      <div className="p-2 bg-red-50 dark:bg-red-950/50 rounded border border-red-300 dark:border-red-700 text-[11px] font-bold text-red-700 dark:text-red-300">
+                        {language === 'am' ? '↻ በተማሪ ተመልሷል — ገና አልተፈታም' : '↻ Reopened by Student — Still Needs Repair'}
+                        {c.studentVerificationNote ? `: ${c.studentVerificationNote}` : ''}
+                      </div>
+                    )}
+
+                    {c.status === 'COMPLETED' && c.studentVerificationStatus !== 'VERIFIED' && (
+                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => verifyComplaintAsStudent(c.id, 'VERIFIED', 'Confirmed completed by student')}
+                          className="flex-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          {language === 'am' ? '✓ ጥገናው ተጠናቋል (አረጋግጥ)' : '✓ Verify Work Completed'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const note = window.prompt(
+                              language === 'am' ? 'ያልተፈታው ችግር ምንድን ነው?' : 'Briefly describe what is still not fixed:'
+                            ) || 'Issue not resolved yet';
+                            verifyComplaintAsStudent(c.id, 'REOPENED', note);
+                          }}
+                          className="flex-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          {language === 'am' ? '↻ አልተፈታም (መልስ)' : '↻ Not Fixed — Reopen'}
+                        </button>
                       </div>
                     )}
                   </div>

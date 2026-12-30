@@ -17,7 +17,7 @@ The **AI-Powered University Accommodation and Property Management System** is an
 ### Verification Protocol
 1. **Super Admin Source of Truth**: The Super Admin uploads or inputs the official Wachemo University registrar roster (via Excel, CSV, or manual entry).
 2. **Strict Matching Engine**: When a student registers, they input:
-   - **Student ID** (e.g. `WU/2024/001`)
+   - **Student ID** (e.g. `WCU/2024/0001`)
    - **Official Full Name**
    - **College** (Selected from admin-managed dropdown)
    - **Department** (Dynamic dropdown strictly filtered to the selected college)
@@ -39,7 +39,7 @@ The **AI-Powered University Accommodation and Property Management System** is an
 | **🎓 Student** | Housing Services & Maintenance | Official verified student ID profile, view assigned dorm block & room & bed, roommates directory, gate pass QR, submit complaints with photos, AI Chatbot |
 | **🏢 Dormitory Manager** | Building & Room Operations | Manage Block 45/46/47, interactive visual floor & bed matrix (color-coded), check-in / check-out gate station, building damage reports |
 | **📋 Accommodation Officer** | Housing Applications & Placement | Review applications, **AI Room & Bed Recommendation Engine** (batch cohesion, department proximity, medical accessibility priority), 1-click batch allocation |
-| **📦 Property Manager** | University Asset Inventory | Registry with `WU-PROP-2024-XXXX` codes, asset condition monitoring (Good, Needs Repair, Damaged, Missing), inter-building property transfers |
+| **📦 Property Manager** | University Asset Inventory | Registry with `WCU-PROP-2024-XXXX` codes, asset condition monitoring (Good, Needs Repair, Damaged, Missing), inter-building property transfers |
 | **🔧 Maintenance Staff** | Work Orders & Repairs | Task inbox with urgency beacons (Water leak, Electrical fire hazard), field status workflow (In Progress, Completed with repair notes), parts reporting |
 
 ---
@@ -79,7 +79,7 @@ API running on [http://localhost:5000](http://localhost:5000).
 ## 🔑 Pre-Configured Demo Accounts (One-Click Access on Home Page)
 
 - **Super Admin**: `admin@wachemo.edu.et`
-- **Student**: `WU/2024/001` (Abebe Kebede Tadesse - Software Engineering)
+- **Student**: `WCU/2024/0001` (Abebe Kebede Tadesse - Software Engineering)
 - **Dormitory Manager**: `dorm.mgr@wachemo.edu.et` (Proctor Tariku)
 - **Accommodation Officer**: `accommodation@wachemo.edu.et` (W/ro Genet)
 - **Property Manager**: `property@wachemo.edu.et` (Ato Solomon)

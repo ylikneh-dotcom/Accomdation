@@ -96,6 +96,7 @@ enum MaintenanceStatus {
 model User {
   id                String          @id @default(uuid())
   email             String          @unique
+  verificationEmail String?
   passwordHash      String
   role              UserRole
   fullName          String
