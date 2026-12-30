@@ -419,6 +419,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, recipientName, purpose }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return {
+          success: false,
+          smtpConfigured: false,
+          message: isRemoteStaticHostWithoutApi
+            ? 'Vercel is hosting only the frontend — no backend API is connected (missing VITE_API_URL). Deploy backend/ to Render or Railway with Gmail SMTP, set VITE_API_URL in Vercel Environment Variables, and redeploy.'
+            : 'Email server returned an invalid response (HTML instead of JSON). Confirm the backend is running on port 5000.'
+        };
+      }
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success) {
         logAudit('TEMP_ID_EMAILED', `Sent Temporary ID strictly to Gmail/email ${cleanEmail} for ${purpose} [SMTP].`);
@@ -656,10 +666,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Please enter your Student ID or Official Staff Email.' };
     }
 
-    // Check matching users by studentId or email (handles multiple staff/admin sharing ylikneh@gmail.com)
+    // Check matching users by studentId (normalizing legacy WU/YYYY/NNN -> WCU/YYYY/NNNN) or email
+    const normalizedId = alignStudentIdWithBatch(trimmed).toLowerCase();
     const matches = allUsers.filter(u =>
       u.email.toLowerCase() === trimmed ||
-      (u.studentId && u.studentId.toLowerCase() === trimmed)
+      (u.studentId && (
+        u.studentId.toLowerCase() === trimmed ||
+        u.studentId.toLowerCase() === normalizedId
+      ))
     );
 
     if (matches.length === 0) {
@@ -732,6 +746,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: trimmed, password: cleanPass }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return login(identifier, password);
+      }
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success && data.user) {
         const srvUser = data.user as User;
@@ -754,17 +772,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           message: `Security verification required: Enter the 6-digit code sent to ${srvUser.email} to finish signing in.`
         };
       }
-        if (data.requiresAccountChoice && Array.isArray(data.matchingAccounts)) {
-          return {
-            success: false,
-            requiresAccountChoice: true,
-            matchingAccounts: data.matchingAccounts as User[],
-            message: data.message || 'Select which staff/admin role you want to sign into.',
-          };
-        }
-        if (res.status === 401 && data?.error) {
-          return { success: false, message: data.error };
-        }
+      if (data?.requiresAccountChoice && Array.isArray(data.matchingAccounts)) {
+        return {
+          success: false,
+          requiresAccountChoice: true,
+          matchingAccounts: data.matchingAccounts as User[],
+          message: data.message || 'Select which staff/admin role you want to sign into.',
+        };
+      }
+      if (res.status === 401 && data?.error) {
+        return { success: false, message: data.error };
+      }
       } catch {
         // Fallback to local state when server unreachable
       }

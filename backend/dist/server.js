@@ -666,6 +666,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (!identifier)
         return res.status(400).json({ success: false, error: 'Identifier is required.' });
     const clean = String(identifier).trim().toLowerCase();
+    const alignedId = alignStudentIdWithBatch(clean).toLowerCase();
     const cleanPass = String(password || '').trim();
     if (postgresConnected) {
         const users = await prisma.user.findMany({
@@ -673,6 +674,7 @@ app.post('/api/auth/login', async (req, res) => {
                 OR: [
                     { email: { equals: clean, mode: 'insensitive' } },
                     { studentId: { equals: clean, mode: 'insensitive' } },
+                    { studentId: { equals: alignedId, mode: 'insensitive' } },
                 ],
             },
         });
@@ -701,7 +703,8 @@ app.post('/api/auth/login', async (req, res) => {
     }
     const shared = (0, sharedStore_1.loadSharedState)();
     const matches = shared.allUsers.filter((u) => (u.email && String(u.email).trim().toLowerCase() === clean) ||
-        (u.studentId && String(u.studentId).trim().toLowerCase() === clean) ||
+        (u.studentId && (String(u.studentId).trim().toLowerCase() === clean ||
+            String(u.studentId).trim().toLowerCase() === alignedId)) ||
         (u.entranceId && String(u.entranceId).trim().toLowerCase() === clean));
     if (matches.length === 0) {
         return res.status(401).json({ success: false, error: 'Account not found on the server.' });

@@ -745,6 +745,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   if (!identifier) return res.status(400).json({ success: false, error: 'Identifier is required.' });
 
   const clean = String(identifier).trim().toLowerCase();
+  const alignedId = alignStudentIdWithBatch(clean).toLowerCase();
   const cleanPass = String(password || '').trim();
 
   if (postgresConnected) {
@@ -753,6 +754,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         OR: [
           { email: { equals: clean, mode: 'insensitive' } },
           { studentId: { equals: clean, mode: 'insensitive' } },
+          { studentId: { equals: alignedId, mode: 'insensitive' } },
         ],
       },
     });
@@ -783,7 +785,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   const shared = loadSharedState();
   const matches = shared.allUsers.filter((u: any) =>
     (u.email && String(u.email).trim().toLowerCase() === clean) ||
-    (u.studentId && String(u.studentId).trim().toLowerCase() === clean) ||
+    (u.studentId && (
+      String(u.studentId).trim().toLowerCase() === clean ||
+      String(u.studentId).trim().toLowerCase() === alignedId
+    )) ||
     (u.entranceId && String(u.entranceId).trim().toLowerCase() === clean)
   );
   if (matches.length === 0) {
